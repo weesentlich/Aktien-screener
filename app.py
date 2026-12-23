@@ -3,11 +3,13 @@ import pandas as pd
 import streamlit as st
 import yfinance as yf
 
-START = """NESN.SW NOVN.SW ROG.SW ABBN.SW ALC.SW GEBN.SW GIVN.SW HOLN.SW KNIN.SW LOGN.SW LONN.SW SIKA.SW SCMN.SW AMRZ.SW
-SCHN.SW EMMN.SW LISN.SW BCHN.SW INRN.SW VZN.SW BEAN.SW BELL.SW SOON.SW STMN.SW TEMN.SW BARN.SW SGSN.SW SFSN.SW BUCN.SW DKSH.SW
-AAPL MSFT GOOGL AMZN META NVDA V MA KO PEP PG JNJ COST ADBE MCO TXN MRK ABBV LLY UNH HD MCD NKE ORCL CRM AVGO
-SAP.DE SIE.DE BEI.DE ADS.DE HEN3.DE MRK.DE RAA.DE SY1.DE
-6861.T 7974.T 4063.T 9433.T 6098.T 8035.T 7203.T 6758.T 4568.T"""
+MAERKTE = {
+    "Schweiz": "NESN.SW NOVN.SW ROG.SW ABBN.SW ALC.SW GEBN.SW GIVN.SW HOLN.SW KNIN.SW LOGN.SW LONN.SW SIKA.SW SCMN.SW AMRZ.SW SCHN.SW EMMN.SW LISN.SW BCHN.SW INRN.SW VZN.SW BEAN.SW BELL.SW SOON.SW STMN.SW TEMN.SW BARN.SW SGSN.SW SFSN.SW BUCN.SW DKSH.SW",
+    "USA": "AAPL MSFT GOOGL AMZN META NVDA V MA KO PEP PG JNJ COST ADBE MCO TXN MRK ABBV LLY UNH HD MCD NKE ORCL CRM AVGO",
+    "Europa": "SAP.DE SIE.DE BEI.DE ADS.DE HEN3.DE MRK.DE RAA.DE SY1.DE ASML.AS WKL.AS MC.PA OR.PA RMS.PA AI.PA SU.PA ITX.MC RACE.MI NOVO-B.CO ATCO-A.ST",
+    "Japan": "6861.T 7974.T 4063.T 9433.T 6098.T 8035.T 7203.T 6758.T 4568.T",
+    "GB": "AZN.L SHEL.L BP.L RIO.L GLEN.L ULVR.L DGE.L GSK.L BATS.L IMB.L REL.L LSEG.L CPG.L EXPN.L TSCO.L NXT.L SGE.L AUTO.L RMV.L HLMA.L BA.L",
+}
 
 # Kurs in CHF, Abschluss in USD
 USD_ABSCHLUSS = {"NOVN.SW", "ABBN.SW", "LOGN.SW", "ALC.SW", "AMRZ.SW", "TEMN.SW"}
@@ -57,8 +59,16 @@ def pruefe(k):
     marge = g.iloc[0] / zeile(er, "Total Revenue").iloc[0]
     schuld = (zeile(bilanz, "Total Debt").iloc[0] if "Total Debt" in bilanz.index else 0) / eigen
     fcf = zeile(geld, "Free Cash Flow").head(4).mean() / zeile(bilanz, "Ordinary Shares Number").iloc[0]
+        def fx(paar):
+        return yf.Ticker(paar).history(period="5d")["Close"].dropna().iloc[-1]
     if k in USD_ABSCHLUSS:
-        fcf *= yf.Ticker("CHF=X").history(period="5d")["Close"].dropna().iloc[-1]
+        fcf *= fx("CHF=X")
+    if k.endswith(".L"):  # Londoner Kurse sind in Pence
+        if k in {"AZN.L", "SHEL.L", "BP.L", "RIO.L", "DGE.L", "CPG.L", "EXPN.L", "GLEN.L"}:
+            fcf *= fx("GBP=X")
+        elif k == "ULVR.L":
+            fcf *= fx("EURGBP=X")
+        fcf *= 100
     kurs, unten, oben, stopp, status = einstieg(t.history(period="1y").dropna())
     wert = innerer_wert(fcf, wachstum) if fcf > 0 else 0
     marge_s = (wert - kurs) / wert if wert > 0 else -1
@@ -73,7 +83,8 @@ def pruefe(k):
 
 st.set_page_config(page_title="Aktien-Screener", layout="wide")
 st.title("Buffett-Screener mit Einstiegsprüfung")
-liste = st.text_area("Aktien (Yahoo-Kürzel)", START).split()
+laender = st.multiselect("Länder", list(MAERKTE), default=["Schweiz"])
+liste = st.text_area("Aktien (Yahoo-Kürzel)", " ".join(MAERKTE[x] for x in laender)).split()
 
 if st.button("Suchen"):
     zeilen, fehler = [], []
