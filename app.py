@@ -84,10 +84,49 @@ def pruefe(k):
             "Einstiegszone": f"{unten:.2f} - {oben:.2f}", "Stopp unter": round(stopp, 2),
             "Chart": status, "Status": status if punkte == 6 else "Kein Kauf"}
 
-st.set_page_config(page_title="Aktien-Screener", layout="wide")
-st.title("Buffett-Screener mit Einstiegsprüfung")
+st.set_page_config(page_title="Aktien-Screener", page_icon="📈", layout="wide")
+st.markdown("""<style>
+.stApp {background: linear-gradient(160deg, #eef4fb, #e6f2ee); color: #1f2a37;}
+header[data-testid="stHeader"] {background: transparent;}
+h1, h3, label, p {color: #1f2a37 !important;}
+h1 {font-weight: 800; letter-spacing: -0.5px;}
+div[data-baseweb="select"] > div, textarea {
+  background: #ffffff !important; color: #1f2a37 !important; border-radius: 12px !important;}
+.stButton button {background: #1f6f8b; border: none; border-radius: 12px; padding: 0.6rem 2.5rem;}
+.stButton button p {color: #ffffff !important; font-weight: 600;}
+div[data-testid="stDataFrame"] {background: #ffffff; border-radius: 12px; padding: 6px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.08);}
+</style>""", unsafe_allow_html=True)
+
+st.title("📈 Buffett-Screener")
 laender = st.multiselect("Länder", list(MAERKTE), default=["Schweiz"])
-namen = [MAERKTE[x] for x in laender]
-vorgabe = " ".join(namen)
-titel = "Aktien"
-liste = st.text_area(titel, vorgabe).split()
+vorgabe = " ".join(MAERKTE[x] for x in laender)
+liste = st.text_area("Aktien", vorgabe).split()
+st.write(f"{len(liste)} Aktien ausgewählt")
+
+if st.button("Suchen", type="primary"):
+    zeilen, fehler = [], []
+    balken = st.progress(0.0)
+    for n, k in enumerate(liste, 1):
+        try:
+            zeilen.append(pruefe(k))
+        except Exception as e:
+            fehler.append(f"{k}: {e}")
+        balken.progress(n / len(liste))
+        time.sleep(0.5)
+    st.write(f"{len(liste)} abgefragt, {len(zeilen)} bewertet")
+    if zeilen:
+        df = pd.DataFrame(zeilen).sort_values("Buffett /6", ascending=False)
+        st.subheader("Kaufsignale laut Chart")
+        treffer = df[df["Chart"] == "KAUFZONE + Signal"]
+        if treffer.empty:
+            st.write("Heute keine Kaufsignale.")
+        else:
+            st.dataframe(treffer, hide_index=True)
+        st.subheader("Alle Aktien")
+        st.dataframe(df, hide_index=True)
+    if fehler:
+        with st.expander(f"Nicht bewertet ({len(fehler)})"):
+            st.write(fehler)
+
+st.caption("Vereinfachtes Fibonacci-Modell, nicht Borns Originalmethode. Keine Anlageberatung.")
