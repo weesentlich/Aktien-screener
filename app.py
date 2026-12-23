@@ -11,7 +11,7 @@ AAPL MSFT GOOGL V MA KO PEP PG JNJ COST ADBE MCO TXN
 USD_ABSCHLUSS = {"NOVN.SW", "ABBN.SW", "LOGN.SW", "ALC.SW"}
 
 def innerer_wert(fcf, wachstum):
-        g, c, wert = max(0, min(wachstum, 0.15)), fcf, 0
+    g, c, wert = max(0, min(wachstum, 0.15)), fcf, 0
     for jahr in range(1, 11):
         c *= 1 + g
         wert += c / 1.09 ** jahr
