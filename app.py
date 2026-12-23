@@ -69,7 +69,7 @@ def pruefe(k):
             "Kurs": round(kurs, 2), "Innerer Wert": round(wert, 2) if wert else None,
             "Sicherheit %": round(marge_s * 100) if wert else None,
             "Einstiegszone": f"{unten:.2f} - {oben:.2f}", "Stopp unter": round(stopp, 2),
-            "Status": status if punkte == 6 else "Kein Kauf"}
+            "Chart": status, "Status": status if punkte == 6 else "Kein Kauf"}
 
 st.set_page_config(page_title="Aktien-Screener", layout="wide")
 st.title("Buffett-Screener mit Einstiegsprüfung")
@@ -85,8 +85,17 @@ if st.button("Suchen"):
             fehler.append(f"{k}: {e}")
         balken.progress(n / len(liste))
         time.sleep(0.5)
+    st.write(f"{len(liste)} abgefragt, {len(zeilen)} bewertet")
     if zeilen:
-        st.dataframe(pd.DataFrame(zeilen).sort_values("Buffett /6", ascending=False), hide_index=True)
+        df = pd.DataFrame(zeilen).sort_values("Buffett /6", ascending=False)
+        st.subheader("Kaufsignale laut Chart")
+        treffer = df[df["Chart"] == "KAUFZONE + Signal"]
+        if treffer.empty:
+            st.write("Heute keine Kaufsignale.")
+        else:
+            st.dataframe(treffer, hide_index=True)
+        st.subheader("Alle Aktien")
+        st.dataframe(df, hide_index=True)
     if fehler:
         with st.expander(f"Nicht bewertet ({len(fehler)})"):
             st.write(fehler)
