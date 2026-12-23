@@ -11,7 +11,7 @@ AAPL MSFT GOOGL V MA KO PEP PG JNJ COST ADBE MCO TXN
 USD_ABSCHLUSS = {"NOVN.SW", "ABBN.SW", "LOGN.SW", "ALC.SW"}
 
 def innerer_wert(fcf, wachstum):
-    g, c, wert = min(wachstum, 0.15), fcf, 0
+        g, c, wert = max(0, min(wachstum, 0.15)), fcf, 0
     for jahr in range(1, 11):
         c *= 1 + g
         wert += c / 1.09 ** jahr
@@ -53,8 +53,8 @@ def pruefe(k):
         raise ValueError("Negatives Eigenkapital")
     roe = g.iloc[0] / eigen
     marge = g.iloc[0] / zeile(er, "Total Revenue").iloc[0]
-    schuld = zeile(bilanz, "Total Debt").iloc[0] / eigen
-    fcf = zeile(geld, "Free Cash Flow").iloc[0] / zeile(bilanz, "Ordinary Shares Number").iloc[0]
+        schuld = (zeile(bilanz, "Total Debt").iloc[0] if "Total Debt" in bilanz.index else 0) / eigen
+       fcf = zeile(geld, "Free Cash Flow").head(4).mean() / zeile(bilanz, "Ordinary Shares Number").iloc[0]
     if k in USD_ABSCHLUSS:
         fcf *= yf.Ticker("CHF=X").history(period="5d")["Close"].dropna().iloc[-1]
     kurs, unten, oben, stopp, status = einstieg(t.history(period="1y").dropna())
