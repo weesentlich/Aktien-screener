@@ -87,4 +87,7 @@ def pruefe(k):
 st.set_page_config(page_title="Aktien-Screener", layout="wide")
 st.title("Buffett-Screener mit Einstiegsprüfung")
 laender = st.multiselect("Länder", list(MAERKTE), default=["Schweiz"])
-liste = st.text_area("Aktien
+namen = [MAERKTE[x] for x in laender]
+vorgabe = " ".join(namen)
+titel = "Aktien"
+liste = st.text_area(titel, vorgabe).split()
