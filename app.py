@@ -59,7 +59,7 @@ def pruefe(k):
     marge = g.iloc[0] / zeile(er, "Total Revenue").iloc[0]
     schuld = (zeile(bilanz, "Total Debt").iloc[0] if "Total Debt" in bilanz.index else 0) / eigen
     fcf = zeile(geld, "Free Cash Flow").head(4).mean() / zeile(bilanz, "Ordinary Shares Number").iloc[0]
-        def fx(paar):
+            def fx(paar):
         return yf.Ticker(paar).history(period="5d")["Close"].dropna().iloc[-1]
     if k in USD_ABSCHLUSS:
         fcf *= fx("CHF=X")
