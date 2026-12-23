@@ -13,6 +13,11 @@ MAERKTE = {
 
 # Kurs in CHF, Abschluss in USD
 USD_ABSCHLUSS = {"NOVN.SW", "ABBN.SW", "LOGN.SW", "ALC.SW", "AMRZ.SW", "TEMN.SW"}
+# Kurs in London, Abschluss in USD
+GB_USD = {"AZN.L", "SHEL.L", "BP.L", "RIO.L", "DGE.L", "CPG.L", "EXPN.L", "GLEN.L"}
+
+def fx(paar):
+    return yf.Ticker(paar).history(period="5d")["Close"].dropna().iloc[-1]
 
 def innerer_wert(fcf, wachstum):
     g, c, wert = max(0, min(wachstum, 0.15)), fcf, 0
@@ -59,12 +64,10 @@ def pruefe(k):
     marge = g.iloc[0] / zeile(er, "Total Revenue").iloc[0]
     schuld = (zeile(bilanz, "Total Debt").iloc[0] if "Total Debt" in bilanz.index else 0) / eigen
     fcf = zeile(geld, "Free Cash Flow").head(4).mean() / zeile(bilanz, "Ordinary Shares Number").iloc[0]
-            def fx(paar):
-        return yf.Ticker(paar).history(period="5d")["Close"].dropna().iloc[-1]
     if k in USD_ABSCHLUSS:
         fcf *= fx("CHF=X")
     if k.endswith(".L"):  # Londoner Kurse sind in Pence
-        if k in {"AZN.L", "SHEL.L", "BP.L", "RIO.L", "DGE.L", "CPG.L", "EXPN.L", "GLEN.L"}:
+        if k in GB_USD:
             fcf *= fx("GBP=X")
         elif k == "ULVR.L":
             fcf *= fx("EURGBP=X")
@@ -84,31 +87,4 @@ def pruefe(k):
 st.set_page_config(page_title="Aktien-Screener", layout="wide")
 st.title("Buffett-Screener mit Einstiegsprüfung")
 laender = st.multiselect("Länder", list(MAERKTE), default=["Schweiz"])
-liste = st.text_area("Aktien (Yahoo-Kürzel)", " ".join(MAERKTE[x] for x in laender)).split()
-
-if st.button("Suchen"):
-    zeilen, fehler = [], []
-    balken = st.progress(0.0)
-    for n, k in enumerate(liste, 1):
-        try:
-            zeilen.append(pruefe(k))
-        except Exception as e:
-            fehler.append(f"{k}: {e}")
-        balken.progress(n / len(liste))
-        time.sleep(0.5)
-    st.write(f"{len(liste)} abgefragt, {len(zeilen)} bewertet")
-    if zeilen:
-        df = pd.DataFrame(zeilen).sort_values("Buffett /6", ascending=False)
-        st.subheader("Kaufsignale laut Chart")
-        treffer = df[df["Chart"] == "KAUFZONE + Signal"]
-        if treffer.empty:
-            st.write("Heute keine Kaufsignale.")
-        else:
-            st.dataframe(treffer, hide_index=True)
-        st.subheader("Alle Aktien")
-        st.dataframe(df, hide_index=True)
-    if fehler:
-        with st.expander(f"Nicht bewertet ({len(fehler)})"):
-            st.write(fehler)
-
-st.caption("Vereinfachtes Fibonacci-Modell, nicht Borns Originalmethode. Keine Anlageberatung.")
+liste = st.text_area("Aktien
