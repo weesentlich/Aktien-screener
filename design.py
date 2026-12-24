@@ -27,13 +27,12 @@ STIL = """<style>
 .stApp {background: linear-gradient(150deg, #cdc3f7, #ece9fd 45%, #d9d0fa); color: #222244;}
 header[data-testid="stHeader"] {background: transparent;}
 section[data-testid="stSidebar"] {background: rgba(255,255,255,0.65);}
-[data-testid="stSidebarNav"] {display: none;}
 .block-container {padding: 3.5rem clamp(0.6rem, 3vw, 3rem) 2rem;}
 h1 {font-size: clamp(1.6rem, 4vw, 2.6rem) !important;}
 h1, h2, h3, label, p {color: #222244 !important;}
 [class*="st-key-karte"] {background: rgba(255,255,255,0.85); border-radius: 18px;
   padding: clamp(10px, 2vw, 20px); box-shadow: 0 8px 24px rgba(90,70,180,0.12);}
-div[data-baseweb="select"] > div, textarea {background: #ffffff !important; color: #222244 !important;}
+div[data-baseweb="select"] > div, textarea, input {background: #ffffff !important; color: #222244 !important;}
 .stButton button {background: #6c55e0; border: none; border-radius: 12px; width: 100%;}
 .stButton button p {color: #ffffff !important; font-weight: 600;}
 .band {overflow: hidden; background: #ffffff; border-radius: 12px; padding: 10px 0; white-space: nowrap;}
@@ -48,6 +47,4 @@ div[data-baseweb="select"] > div, textarea {background: #ffffff !important; colo
 def zeige():
     st.set_page_config(page_title="Aktien-Screener", page_icon="📈", layout="wide")
     st.markdown(STIL, unsafe_allow_html=True)
-    st.sidebar.page_link("app.py", label="Aktienfinder", icon="🔍")
-    st.sidebar.page_link("pages/1_Markt.py", label="Börsenbarometer", icon="🌍")
     laufband()
