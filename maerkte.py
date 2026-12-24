@@ -72,4 +72,22 @@ MAERKTE = {
     "Europa": mit(EUROPA),
     "Japan": mit(JAPAN, ".T"),
     "GB": mit(GB, ".L"),
-}
+
+import yfinance as yf
+
+def alle(boerse):
+    abfrage = yf.EquityQuery("eq", ["exchange", boerse])
+    titel = []
+    for start in range(0, 1000, 250):
+        r = yf.screen(abfrage, offset=start, size=250, sortField="intradaymarketcap", sortAsc=False)
+        treffer = r.get("quotes", [])
+        titel += [x["symbol"] for x in treffer]
+        if len(treffer) < 250:
+            break
+    return " ".join(titel)
+
+try:
+    MAERKTE["Schweiz SIX (alle)"] = alle("EBS")
+except Exception:
+    pass
+    }
