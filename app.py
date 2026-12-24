@@ -91,7 +91,7 @@ with st.sidebar:
     st.write(f"{len(liste)} Aktien ausgewählt")
     start = st.button("Suchen", type="primary")
 
-st.title("Buffett-Screener")
+st.title("🔍 Aktienfinder")
 
 if start:
     zeilen, fehler = [], []
