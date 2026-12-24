@@ -3,7 +3,7 @@ import yfinance as yf
 
 ROHSTOFFE = {"Gold": "GC=F", "Silber": "SI=F", "Platin": "PL=F", "Kupfer": "HG=F",
              "Öl WTI": "CL=F", "Öl Brent": "BZ=F", "Erdgas": "NG=F",
-             "USD/CHF": "CHF=X", "EUR/CHF": "EURCHF=X", "Bitcoin": "BTC-USD"}
+             "CHF/USD": "CHFUSD=X", "CHF/EUR": "CHFEUR=X", "CHF/JPY": "CHFJPY=X", "Bitcoin": "BTC-USD"}
 
 @st.cache_data(ttl=60, show_spinner=False)
 def kurz(k):
@@ -17,7 +17,7 @@ def laufband():
         try:
             kurs, p = kurz(k)
             farbe = "#127a46" if p >= 0 else "#c0392b"
-            teile.append(f"<span><b>{name}</b> {kurs:,.2f} <em style='color:{farbe}'>{p:+.2f} %</em></span>")
+           teile.append(f"<span><b>{name}</b> {kurs:,.{4 if name.startswith('CHF') else 2}f} <em style='color:{farbe}'>{p:+.2f} %</em></span>")
         except Exception:
             pass
     inhalt = "".join(teile)
