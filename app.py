@@ -2,11 +2,11 @@ import time
 import pandas as pd
 import streamlit as st
 import yfinance as yf
+import design
 from maerkte import MAERKTE
 
 USD_ABSCHLUSS = {"NOVN.SW", "ABBN.SW", "LOGN.SW", "ALC.SW", "AMRZ.SW", "TEMN.SW"}
 GB_USD = {"AZN.L", "SHEL.L", "BP.L", "RIO.L", "DGE.L", "CPG.L", "EXPN.L", "GLEN.L"}
-INDIZES = {"SMI": "^SSMI", "S&P 500": "^GSPC", "DAX": "^GDAXI", "Nikkei": "^N225", "FTSE 100": "^FTSE"}
 
 def fx(paar):
     return yf.Ticker(paar).history(period="5d")["Close"].dropna().iloc[-1]
@@ -82,18 +82,7 @@ def pruefe(k):
             "Zone unten": round(unten, 2), "Zone oben": round(oben, 2), "Stopp unter": round(stopp, 2),
             "Chart": status, "Status": status if punkte == 6 else "Kein Kauf"}
 
-st.set_page_config(page_title="Aktien-Screener", page_icon="📈", layout="wide")
-st.markdown("""<style>
-.stApp {background: linear-gradient(150deg, #cdc3f7, #ece9fd 45%, #d9d0fa); color: #222244;}
-header[data-testid="stHeader"] {background: transparent;}
-section[data-testid="stSidebar"] {background: rgba(255,255,255,0.65);}
-h1, h2, h3, label, p {color: #222244 !important;}
-[class*="st-key-karte"] {background: rgba(255,255,255,0.85); border-radius: 18px;
-  padding: 18px; box-shadow: 0 8px 24px rgba(90,70,180,0.12);}
-div[data-baseweb="select"] > div, textarea {background: #ffffff !important; color: #222244 !important;}
-.stButton button {background: #6c55e0; border: none; border-radius: 12px; width: 100%;}
-.stButton button p {color: #ffffff !important; font-weight: 600;}
-</style>""", unsafe_allow_html=True)
+design.zeige()
 
 with st.sidebar:
     st.header("✦ Auswahl")
@@ -103,27 +92,6 @@ with st.sidebar:
     start = st.button("Suchen", type="primary")
 
 st.title("Buffett-Screener")
-
-links, rechts = st.columns([2, 1])
-with links, st.container(key="karte_index"):
-    name = st.radio("Index", list(INDIZES), horizontal=True)
-    try:
-        h = verlauf(INDIZES[name])
-        neu, alt = h["Close"].iloc[-1], h["Close"].iloc[-2]
-        st.metric(name, f"{neu:,.2f}", f"{(neu / alt - 1) * 100:+.2f} %")
-        st.area_chart(h["Close"], height=220, color="#6c55e0")
-    except Exception:
-        st.write("Indexdaten zurzeit nicht verfügbar.")
-with rechts, st.container(key="karte_markt"):
-    st.subheader("Marktübersicht")
-    for n, k in INDIZES.items():
-        try:
-            c = verlauf(k)["Close"]
-            p = (c.iloc[-1] / c.iloc[-2] - 1) * 100
-            farbe = "green" if p >= 0 else "red"
-            st.markdown(f"**{n}** · {c.iloc[-1]:,.0f} · :{farbe}[{p:+.2f} %]")
-        except Exception:
-            st.write(f"{n}: keine Daten")
 
 if start:
     zeilen, fehler = [], []
@@ -138,7 +106,9 @@ if start:
     st.session_state["ergebnis"] = (zeilen, fehler)
 
 zeilen, fehler = st.session_state.get("ergebnis", ([], []))
-if zeilen:
+if not zeilen:
+    st.info("Links Länder wählen und auf «Suchen» klicken.")
+else:
     df = pd.DataFrame(zeilen).sort_values("Buffett /6", ascending=False)
     spalten = ["Kürzel", "Kurs", "Heute %", "Buffett /6"]
     a, b = st.columns(2)
