@@ -3,16 +3,22 @@ import urllib.request
 import pandas as pd
 import streamlit as st
 
-US = {"USA: alle Börsen": ["nyse", "nasdaq", "amex"], "USA: NYSE": ["nyse"],
-      "USA: Nasdaq": ["nasdaq"], "USA: NYSE American": ["amex"]}
+US = {"Alle": ["nyse", "nasdaq", "amex"], "NYSE": ["nyse"], "Nasdaq": ["nasdaq"], "American": ["amex"]}
 # Name: (TradingView-Markt, Börse, Yahoo-Endung, Land)
-WELT = {"Schweiz (SIX)": ("switzerland", "SIX", ".SW", "Switzerland"),
-        "Japan (Tokio)": ("japan", "TSE", ".T", "Japan"),
-        "GB (London)": ("uk", "LSE", ".L", "United Kingdom"),
-        "Deutschland (Xetra)": ("germany", "XETR", ".DE", "Germany")}
-SORT = ["Handelsumsatz", "Stückzahl", "Börsenwert"]
+WELT = {"🇨🇭 Schweiz": ("switzerland", "SIX", ".SW", "Switzerland"),
+        "🇩🇪 Deutschland": ("germany", "XETR", ".DE", "Germany"),
+        "🇬🇧 London": ("uk", "LSE", ".L", "United Kingdom"),
+        "🇯🇵 Japan": ("japan", "TSE", ".T", "Japan")}
+MAERKTE_WAHL = list(WELT) + ["🇺🇸 USA", "⭐ Listen"]
+SORT = {"💰 Umsatz": "Handelsumsatz", "📊 Stückzahl": "Stückzahl", "🏢 Börsenwert": "Börsenwert"}
 WEG = "Warrant|Right| Unit|Preferred|Depositary|Notes|Debenture| Fund"
 KOPF = {"User-Agent": "Mozilla/5.0", "Accept": "application/json", "Content-Type": "application/json"}
+STIL = """<style>
+section[data-testid="stSidebar"] {min-width: 300px;}
+section[data-testid="stSidebar"] [data-testid="stExpander"] {background: #ffffff; border-radius: 12px;}
+section[data-testid="stSidebar"] .stButton button {padding: 0.7rem; font-size: 1.05rem;
+  box-shadow: 0 6px 16px rgba(108,85,224,0.35);}
+</style>"""
 
 def hole(url, daten=None):
     anfrage = urllib.request.Request(url, data=daten, headers=KOPF)
@@ -51,29 +57,34 @@ def lade_usa(boersen):
 
 def zeige(maerkte):
     with st.sidebar:
-        st.header("✦ Auswahl")
-        markt = st.selectbox("Börsenplatz", list(WELT) + list(US) + ["Eigene Listen"])
+        st.markdown(STIL, unsafe_allow_html=True)
+        oben = st.container()
+        markt = st.pills("Börsenplatz", MAERKTE_WAHL, default=MAERKTE_WAHL[0]) or MAERKTE_WAHL[0]
         titel = []
-        if markt == "Eigene Listen":
+        if markt == "⭐ Listen":
             laender = st.multiselect("Länder", list(maerkte), default=["Europa"])
             titel = " ".join(maerkte[x] for x in laender).split()
         else:
-            nach = st.selectbox("Sortieren nach", SORT)
-            anzahl = st.select_slider("Anzahl", [25, 50, 100, 200, 500, "Alle"], value=50)
+            usa = markt == "🇺🇸 USA"
+            if usa:
+                teil = st.segmented_control("US-Börse", list(US), default="Alle") or "Alle"
+            nach = SORT[st.pills("Sortieren nach", list(SORT), default="💰 Umsatz") or "💰 Umsatz"]
+            anzahl = st.segmented_control("Anzahl", [25, 50, 100, 200, "Alle"], default=50) or 50
             try:
-                df = lade_usa(US[markt]) if markt in US else lade_welt(markt)
-                if markt in WELT and st.checkbox("Nur Firmen aus diesem Land"):
-                    df = df[df["country"] == WELT[markt][3]]
-                branchen = sorted(x for x in df["sector"].dropna().unique() if x)
-                branche = st.selectbox("Branche", ["Alle"] + branchen)
-                if branche != "Alle":
-                    df = df[df["sector"] == branche]
-                st.write(f"{len(df)} Aktien verfügbar")
+                df = lade_usa(US[teil]) if usa else lade_welt(markt)
+                with st.expander("⚙️ Filter"):
+                    if not usa and st.toggle("Nur inländische Firmen"):
+                        df = df[df["country"] == WELT[markt][3]]
+                    branchen = sorted(x for x in df["sector"].dropna().unique() if x)
+                    branche = st.selectbox("Branche", ["Alle"] + branchen)
+                    if branche != "Alle":
+                        df = df[df["sector"] == branche]
+                st.caption(f"{len(df)} Aktien verfügbar")
                 df = df.sort_values(nach, ascending=False)
                 titel = df["Kürzel"].tolist() if anzahl == "Alle" else df["Kürzel"].head(anzahl).tolist()
             except Exception as e:
                 st.error(f"Liste nicht geladen: {e}")
-        liste = st.text_area("Aktien", " ".join(titel), height=200).split()
-        st.write(f"{len(liste)} Aktien ausgewählt")
-        start = st.button("Suchen", type="primary")
+        with st.expander("📝 Titel ansehen oder ändern"):
+            liste = st.text_area("Kürzel", " ".join(titel), height=180, label_visibility="collapsed").split()
+        start = oben.button(f"🔍 {len(liste)} Aktien prüfen", type="primary", disabled=not liste)
     return liste, start
