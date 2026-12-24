@@ -89,6 +89,13 @@ def pruefe(k):
             "Zone unten": round(unten, 2), "Zone oben": round(oben, 2), "Stopp unter": round(stopp, 2),
             "Chart": status, "Status": status if punkte == 6 else "Kein Kauf"}
 
+def ergebnis():
+    zeilen, fehler = st.session_state.get("ergebnis", ([], []))
+    if not zeilen:
+        return None, fehler
+    df = pd.DataFrame(zeilen).sort_values("Buffett /6", ascending=False).reset_index(drop=True)
+    return df, fehler
+
 def aktienfinder():
     liste, start = auswahl.zeige(MAERKTE)
     st.title("🔍 Aktienfinder")
@@ -105,20 +112,10 @@ def aktienfinder():
             time.sleep(0.5)
         st.session_state["ergebnis"] = (zeilen, fehler)
 
-    zeilen, fehler = st.session_state.get("ergebnis", ([], []))
-    if not zeilen:
+    df, fehler = ergebnis()
+    if df is None:
         st.info("Links einen Markt wählen und auf «Suchen» klicken.")
     else:
-        df = pd.DataFrame(zeilen).sort_values("Buffett /6", ascending=False).reset_index(drop=True)
-        spalten = ["Name", "Kürzel", "Kurs", "Heute %", "Buffett /6"]
-        a, b = st.columns(2)
-        with a, st.container(key="karte_gewinner"):
-            st.subheader("🟢 Tagesgewinner")
-            st.dataframe(df.nlargest(5, "Heute %")[spalten], hide_index=True)
-        with b, st.container(key="karte_verlierer"):
-            st.subheader("🔴 Tagesverlierer")
-            st.dataframe(df.nsmallest(5, "Heute %")[spalten], hide_index=True)
-
         with st.container(key="karte_signale"):
             st.subheader("Kaufsignale laut Chart")
             treffer = df[df["Chart"] == "KAUFZONE + Signal"]
@@ -139,6 +136,21 @@ def aktienfinder():
             st.write(fehler)
 
     st.caption("Vereinfachtes Fibonacci-Modell, nicht Borns Originalmethode. Keine Anlageberatung.")
+
+def tagesbewegungen():
+    st.title("📈 Tagesbewegungen")
+    df, _ = ergebnis()
+    if df is None:
+        st.info("Zuerst im Aktienfinder auf «Suchen» klicken.")
+        return
+    spalten = ["Name", "Kürzel", "Kurs", "Heute %", "Buffett /6"]
+    a, b = st.columns(2)
+    with a, st.container(key="karte_gewinner"):
+        st.subheader("🟢 Tagesgewinner")
+        st.dataframe(df.nlargest(10, "Heute %")[spalten], hide_index=True)
+    with b, st.container(key="karte_verlierer"):
+        st.subheader("🔴 Tagesverlierer")
+        st.dataframe(df.nsmallest(10, "Heute %")[spalten], hide_index=True)
 
 def boersenbarometer():
     st.title("🌍 Börsenbarometer")
@@ -161,5 +173,6 @@ def boersenbarometer():
 design.zeige()
 st.navigation([
     st.Page(aktienfinder, title="Aktienfinder", icon="🔍", default=True),
+    st.Page(tagesbewegungen, title="Tagesbewegungen", icon="📈", url_path="tag"),
     st.Page(boersenbarometer, title="Börsenbarometer", icon="🌍", url_path="barometer"),
 ]).run()
