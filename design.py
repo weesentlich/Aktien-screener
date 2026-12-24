@@ -17,7 +17,8 @@ def laufband():
         try:
             kurs, p = kurz(k)
             farbe = "#127a46" if p >= 0 else "#c0392b"
-           teile.append(f"<span><b>{name}</b> {kurs:,.{4 if name.startswith('CHF') else 2}f} <em style='color:{farbe}'>{p:+.2f} %</em></span>")
+            stellen = 4 if name.startswith("CHF") else 2
+            teile.append(f"<span><b>{name}</b> {kurs:,.{stellen}f} <em style='color:{farbe}'>{p:+.2f} %</em></span>")
         except Exception:
             pass
     inhalt = "".join(teile)
