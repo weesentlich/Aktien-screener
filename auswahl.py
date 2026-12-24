@@ -1,32 +1,31 @@
+import json
 import urllib.request
+import pandas as pd
 import streamlit as st
 
-BASIS = "https://www.nasdaqtrader.com/dynamic/SymDir/"
-US = {"USA: NYSE (alle)": ["N"],
-      "USA: Nasdaq (alle)": ["Q"],
-      "USA: NYSE American (alle)": ["A"],
-      "USA: alle Börsen": ["N", "Q", "A"]}
-WEG = ("Warrant", "Right", " Unit", "Preferred", "Depositary", "Notes", "Debentures", " Fund", " ETN")
+US = {"USA: alle Börsen": ["nyse", "nasdaq", "amex"],
+      "USA: NYSE": ["nyse"],
+      "USA: Nasdaq": ["nasdaq"],
+      "USA: NYSE American": ["amex"]}
+SORT = ["Handelsumsatz ($)", "Stückzahl", "Börsenwert"]
+WEG = "Warrant|Right| Unit|Preferred|Depositary|Notes|Debenture| Fund"
 
-def lies(datei):
-    anfrage = urllib.request.Request(BASIS + datei, headers={"User-Agent": "Mozilla/5.0"})
-    with urllib.request.urlopen(anfrage, timeout=30) as antwort:
-        zeilen = antwort.read().decode("utf-8", "ignore").splitlines()
-    kopf = zeilen[0].split("|")
-    return [dict(zip(kopf, z.split("|"))) for z in zeilen[1:-1]]
-
-@st.cache_data(ttl=86400, show_spinner="Aktienliste wird geladen ...")
+@st.cache_data(ttl=3600, show_spinner="Aktienliste wird geladen ...")
 def lade(boersen):
-    alle = [(z["Symbol"], "Q", z) for z in lies("nasdaqlisted.txt")]
-    alle += [(z["ACT Symbol"], z["Exchange"], z) for z in lies("otherlisted.txt")]
-    titel = []
-    for kuerzel, boerse, z in alle:
-        if boerse not in boersen or z.get("ETF") == "Y" or z.get("Test Issue") == "Y":
-            continue
-        if "$" in kuerzel or any(w in z["Security Name"] for w in WEG):
-            continue
-        titel.append(kuerzel.replace(".", "-"))
-    return sorted(titel)
+    zeilen = []
+    for b in boersen:
+        url = f"https://api.nasdaq.com/api/screener/stocks?tableonly=true&download=true&exchange={b}"
+        anfrage = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
+        with urllib.request.urlopen(anfrage, timeout=30) as antwort:
+            zeilen += json.load(antwort)["data"]["rows"]
+    df = pd.DataFrame(zeilen)
+    df = df[~df["name"].str.contains(WEG) & ~df["symbol"].str.contains(r"\^")]
+    zahl = lambda s: pd.to_numeric(df[s].astype(str).str.replace("[$,]", "", regex=True), errors="coerce").fillna(0)
+    df["Stückzahl"] = zahl("volume")
+    df["Handelsumsatz ($)"] = zahl("volume") * zahl("lastsale")
+    df["Börsenwert"] = zahl("marketCap")
+    df["Kürzel"] = df["symbol"].str.strip().str.replace("/", "-")
+    return df
 
 def zeige(maerkte):
     with st.sidebar:
@@ -36,16 +35,20 @@ def zeige(maerkte):
             laender = st.multiselect("Länder", list(maerkte), default=["Schweiz"])
             titel = " ".join(maerkte[x] for x in laender).split()
         else:
+            nach = st.selectbox("Sortieren nach", SORT)
+            anzahl = st.select_slider("Anzahl", [25, 50, 100, 200], value=50)
             try:
-                alle = lade(US[markt])
+                df = lade(US[markt])
+                branchen = sorted(x for x in df["sector"].dropna().unique() if x)
+                branche = st.selectbox("Branche", ["Alle"] + branchen)
+                if branche != "Alle":
+                    df = df[df["sector"] == branche]
+                titel = df.nlargest(anzahl, nach)["Kürzel"].tolist()
+                st.write(f"{len(df)} Aktien verfügbar")
             except Exception as e:
                 st.error(f"Liste nicht geladen: {e}")
-                alle = []
-            bloecke = max(1, (len(alle) + 99) // 100)
-            nr = st.number_input(f"Block (1 bis {bloecke})", 1, bloecke, 1)
-            st.write(f"{len(alle)} Aktien an diesem Markt")
-            titel = alle[(nr - 1) * 100 : nr * 100]
-        liste = st.text_area("Aktien", " ".join(titel), height=250).split()
+                titel = []
+        liste = st.text_area("Aktien", " ".join(titel), height=200).split()
         st.write(f"{len(liste)} Aktien ausgewählt")
         start = st.button("Suchen", type="primary")
     return liste, start
