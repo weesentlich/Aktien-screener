@@ -1,23 +1,32 @@
+import urllib.request
 import streamlit as st
-import yfinance as yf
 
-US = {"USA: NYSE (alle)": ["NYQ"],
-      "USA: Nasdaq (alle)": ["NMS", "NGM", "NCM"],
-      "USA: NYSE American (alle)": ["ASE"],
-      "USA: alle Börsen": ["NYQ", "NMS", "NGM", "NCM", "ASE"]}
+BASIS = "https://www.nasdaqtrader.com/dynamic/SymDir/"
+US = {"USA: NYSE (alle)": ["N"],
+      "USA: Nasdaq (alle)": ["Q"],
+      "USA: NYSE American (alle)": ["A"],
+      "USA: alle Börsen": ["N", "Q", "A"]}
+WEG = ("Warrant", "Right", " Unit", "Preferred", "Depositary", "Notes", "Debentures", " Fund", " ETN")
+
+def lies(datei):
+    anfrage = urllib.request.Request(BASIS + datei, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(anfrage, timeout=30) as antwort:
+        zeilen = antwort.read().decode("utf-8", "ignore").splitlines()
+    kopf = zeilen[0].split("|")
+    return [dict(zip(kopf, z.split("|"))) for z in zeilen[1:-1]]
 
 @st.cache_data(ttl=86400, show_spinner="Aktienliste wird geladen ...")
-def lade(codes):
-    teile = [yf.EquityQuery("eq", ["exchange", c]) for c in codes]
-    abfrage = teile[0] if len(teile) == 1 else yf.EquityQuery("or", teile)
+def lade(boersen):
+    alle = [(z["Symbol"], "Q", z) for z in lies("nasdaqlisted.txt")]
+    alle += [(z["ACT Symbol"], z["Exchange"], z) for z in lies("otherlisted.txt")]
     titel = []
-    for start in range(0, 10000, 250):
-        r = yf.screen(abfrage, offset=start, size=250, sortField="intradaymarketcap", sortAsc=False)
-        treffer = r.get("quotes", [])
-        titel += [x["symbol"] for x in treffer]
-        if len(treffer) < 250:
-            break
-    return titel
+    for kuerzel, boerse, z in alle:
+        if boerse not in boersen or z.get("ETF") == "Y" or z.get("Test Issue") == "Y":
+            continue
+        if "$" in kuerzel or any(w in z["Security Name"] for w in WEG):
+            continue
+        titel.append(kuerzel.replace(".", "-"))
+    return sorted(titel)
 
 def zeige(maerkte):
     with st.sidebar:
