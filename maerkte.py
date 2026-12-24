@@ -1,3 +1,5 @@
+import yfinance as yf
+
 CH = """
 NESN NOVN ROG ABBN ALC GEBN GIVN HOLN KNIN LOGN
 LONN SIKA SCMN AMRZ CFR UHR SCHN SOON STMN SGSN
@@ -66,15 +68,6 @@ CCC SCT BYG GAW OXIG RSW VCT ELM HFG PFD
 def mit(text, endung=""):
     return " ".join(dict.fromkeys(t + endung for t in text.split()))
 
-MAERKTE = {
-    "Schweiz": mit(CH, ".SW"),
-    "USA": mit(USA),
-    "Europa": mit(EUROPA),
-    "Japan": mit(JAPAN, ".T"),
-    "GB": mit(GB, ".L"),
-
-import yfinance as yf
-
 def alle(boerse):
     abfrage = yf.EquityQuery("eq", ["exchange", boerse])
     titel = []
@@ -86,8 +79,15 @@ def alle(boerse):
             break
     return " ".join(titel)
 
+MAERKTE = {
+    "Schweiz": mit(CH, ".SW"),
+    "USA": mit(USA),
+    "Europa": mit(EUROPA),
+    "Japan": mit(JAPAN, ".T"),
+    "GB": mit(GB, ".L"),
+}
+
 try:
     MAERKTE["Schweiz SIX (alle)"] = alle("EBS")
 except Exception:
     pass
-    }
