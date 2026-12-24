@@ -4,7 +4,7 @@ import design
 design.zeige()
 INDIZES = {"SMI": "^SSMI", "S&P 500": "^GSPC", "DAX": "^GDAXI", "Nikkei": "^N225", "FTSE 100": "^FTSE"}
 
-st.title("Marktübersicht")
+st.title("🌍 Börsenbarometer")
 kacheln = ""
 for name, k in INDIZES.items():
     try:
