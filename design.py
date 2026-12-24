@@ -46,3 +46,6 @@ div[data-baseweb="select"] > div, textarea {background: #ffffff !important; colo
 .kachel {background: #ffffff; border-radius: 14px; padding: 14px; font-size: 1.3rem;}
 </style>""", unsafe_allow_html=True)
     laufband()
+          st.markdown("<style>[data-testid='stSidebarNav'] {display: none;}</style>", unsafe_allow_html=True)
+    st.sidebar.page_link("app.py", label="Aktienfinder", icon="🔍")
+    st.sidebar.page_link("pages/1_Markt.py", label="Börsenbarometer", icon="🌍")
