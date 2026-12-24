@@ -2,11 +2,13 @@ import time
 import pandas as pd
 import streamlit as st
 import yfinance as yf
+import auswahl
 import design
 from maerkte import MAERKTE
 
 USD_ABSCHLUSS = {"NOVN.SW", "ABBN.SW", "LOGN.SW", "ALC.SW", "AMRZ.SW", "TEMN.SW"}
 GB_USD = {"AZN.L", "SHEL.L", "BP.L", "RIO.L", "DGE.L", "CPG.L", "EXPN.L", "GLEN.L"}
+INDIZES = {"SMI": "^SSMI", "S&P 500": "^GSPC", "DAX": "^GDAXI", "Nikkei": "^N225", "FTSE 100": "^FTSE"}
 
 def fx(paar):
     return yf.Ticker(paar).history(period="5d")["Close"].dropna().iloc[-1]
@@ -73,7 +75,11 @@ def pruefe(k):
     wert = innerer_wert(fcf, wachstum) if fcf > 0 else 0
     marge_s = (wert - kurs) / wert if wert > 0 else -1
     punkte = int(sum([roe >= .15, marge >= .10, schuld <= .5, wachstum >= .05, fcf > 0, marge_s >= .25]))
-    return {"Kürzel": k, "Buffett /6": punkte, "Kurs": round(kurs, 2),
+    try:
+        firma = t.history_metadata.get("longName") or k
+    except Exception:
+        firma = k
+    return {"Name": firma, "Kürzel": k, "Buffett /6": punkte, "Kurs": round(kurs, 2),
             "Heute %": round((kurs / h["Close"].iloc[-2] - 1) * 100, 2),
             "Innerer Wert": round(wert, 2) if wert else None,
             "Sicherheit %": round(marge_s * 100) if wert else None,
@@ -82,69 +88,87 @@ def pruefe(k):
             "Zone unten": round(unten, 2), "Zone oben": round(oben, 2), "Stopp unter": round(stopp, 2),
             "Chart": status, "Status": status if punkte == 6 else "Kein Kauf"}
 
-design.zeige()
+def aktienfinder():
+    liste, start = auswahl.zeige(MAERKTE)
+    st.title("🔍 Aktienfinder")
 
-with st.sidebar:
-    st.header("✦ Auswahl")
-    laender = st.multiselect("Länder", list(MAERKTE), default=["Schweiz"])
-    liste = st.text_area("Aktien", " ".join(MAERKTE[x] for x in laender), height=250).split()
-    st.write(f"{len(liste)} Aktien ausgewählt")
-    start = st.button("Suchen", type="primary")
+    if start:
+        zeilen, fehler = [], []
+        balken = st.progress(0.0)
+        for n, k in enumerate(liste, 1):
+            try:
+                zeilen.append(pruefe(k))
+            except Exception as e:
+                fehler.append(f"{k}: {e}")
+            balken.progress(n / len(liste))
+            time.sleep(0.5)
+        st.session_state["ergebnis"] = (zeilen, fehler)
 
-st.title("🔍 Aktienfinder")
+    zeilen, fehler = st.session_state.get("ergebnis", ([], []))
+    if not zeilen:
+        st.info("Links einen Markt wählen und auf «Suchen» klicken.")
+    else:
+        df = pd.DataFrame(zeilen).sort_values("Buffett /6", ascending=False)
+        spalten = ["Name", "Kürzel", "Kurs", "Heute %", "Buffett /6"]
+        a, b = st.columns(2)
+        with a, st.container(key="karte_gewinner"):
+            st.subheader("🟢 Tagesgewinner")
+            st.dataframe(df.nlargest(5, "Heute %")[spalten], hide_index=True)
+        with b, st.container(key="karte_verlierer"):
+            st.subheader("🔴 Tagesverlierer")
+            st.dataframe(df.nsmallest(5, "Heute %")[spalten], hide_index=True)
 
-if start:
-    zeilen, fehler = [], []
-    balken = st.progress(0.0)
-    for n, k in enumerate(liste, 1):
+        with st.container(key="karte_signale"):
+            st.subheader("Kaufsignale laut Chart")
+            treffer = df[df["Chart"] == "KAUFZONE + Signal"]
+            if treffer.empty:
+                st.write("Zurzeit keine Kaufsignale.")
+            else:
+                st.dataframe(treffer, hide_index=True)
+
+        with st.container(key="karte_detail"):
+            namen = dict(zip(df["Kürzel"], df["Name"]))
+            wahl = st.selectbox("Aktie im Detail", df["Kürzel"], format_func=lambda k: f"{namen[k]} ({k})")
+            z = df[df["Kürzel"] == wahl].iloc[0]
+            m = st.columns(4)
+            m[0].metric("Kurs", z["Kurs"], f"{z['Heute %']:+.2f} %")
+            m[1].metric("Buffett", f"{z['Buffett /6']}/6")
+            m[2].metric("Kaufzone", f"{z['Zone unten']} - {z['Zone oben']}")
+            m[3].metric("Status", z["Status"])
+            kurve = verlauf(wahl)[["Close"]].rename(columns={"Close": "Kurs"})
+            kurve["Zone oben"], kurve["Zone unten"] = z["Zone oben"], z["Zone unten"]
+            st.line_chart(kurve, color=["#6c55e0", "#2e9e6b", "#d9822b"])
+
+        with st.container(key="karte_alle"):
+            st.subheader("Alle Aktien")
+            st.dataframe(df, hide_index=True)
+
+    if fehler:
+        with st.expander(f"Nicht bewertet ({len(fehler)})"):
+            st.write(fehler)
+
+    st.caption("Vereinfachtes Fibonacci-Modell, nicht Borns Originalmethode. Keine Anlageberatung.")
+
+def boersenbarometer():
+    st.title("🌍 Börsenbarometer")
+    kacheln = ""
+    for name, k in INDIZES.items():
         try:
-            zeilen.append(pruefe(k))
-        except Exception as e:
-            fehler.append(f"{k}: {e}")
-        balken.progress(n / len(liste))
-        time.sleep(0.5)
-    st.session_state["ergebnis"] = (zeilen, fehler)
+            kurs, p = design.kurz(k)
+            farbe = "#127a46" if p >= 0 else "#c0392b"
+            kacheln += f"<div class='kachel'><small>{name}</small><br><b>{kurs:,.0f}</b><br><span style='color:{farbe}'>{p:+.2f} %</span></div>"
+        except Exception:
+            pass
+    st.markdown(f"<div class='raster'>{kacheln}</div><br>", unsafe_allow_html=True)
+    with st.container(key="karte_index"):
+        name = st.radio("Index", list(INDIZES), horizontal=True)
+        try:
+            st.line_chart(verlauf(INDIZES[name])["Close"], height=380, color="#6c55e0")
+        except Exception:
+            st.write("Indexdaten zurzeit nicht verfügbar.")
 
-zeilen, fehler = st.session_state.get("ergebnis", ([], []))
-if not zeilen:
-    st.info("Links Länder wählen und auf «Suchen» klicken.")
-else:
-    df = pd.DataFrame(zeilen).sort_values("Buffett /6", ascending=False)
-    spalten = ["Kürzel", "Kurs", "Heute %", "Buffett /6"]
-    a, b = st.columns(2)
-    with a, st.container(key="karte_gewinner"):
-        st.subheader("🟢 Tagesgewinner")
-        st.dataframe(df.nlargest(5, "Heute %")[spalten], hide_index=True)
-    with b, st.container(key="karte_verlierer"):
-        st.subheader("🔴 Tagesverlierer")
-        st.dataframe(df.nsmallest(5, "Heute %")[spalten], hide_index=True)
-
-    with st.container(key="karte_signale"):
-        st.subheader("Kaufsignale laut Chart")
-        treffer = df[df["Chart"] == "KAUFZONE + Signal"]
-        if treffer.empty:
-            st.write("Zurzeit keine Kaufsignale.")
-        else:
-            st.dataframe(treffer, hide_index=True)
-
-    with st.container(key="karte_detail"):
-        wahl = st.selectbox("Aktie im Detail", df["Kürzel"])
-        z = df[df["Kürzel"] == wahl].iloc[0]
-        m = st.columns(4)
-        m[0].metric("Kurs", z["Kurs"], f"{z['Heute %']:+.2f} %")
-        m[1].metric("Buffett", f"{z['Buffett /6']}/6")
-        m[2].metric("Kaufzone", f"{z['Zone unten']} - {z['Zone oben']}")
-        m[3].metric("Status", z["Status"])
-        kurve = verlauf(wahl)[["Close"]].rename(columns={"Close": "Kurs"})
-        kurve["Zone oben"], kurve["Zone unten"] = z["Zone oben"], z["Zone unten"]
-        st.line_chart(kurve, color=["#6c55e0", "#2e9e6b", "#d9822b"])
-
-    with st.container(key="karte_alle"):
-        st.subheader("Alle Aktien")
-        st.dataframe(df, hide_index=True)
-
-if fehler:
-    with st.expander(f"Nicht bewertet ({len(fehler)})"):
-        st.write(fehler)
-
-st.caption("Vereinfachtes Fibonacci-Modell, nicht Borns Originalmethode. Keine Anlageberatung.")
+design.zeige()
+st.navigation([
+    st.Page(aktienfinder, title="Aktienfinder", icon="🔍", default=True),
+    st.Page(boersenbarometer, title="Börsenbarometer", icon="🌍", url_path="barometer"),
+]).run()
