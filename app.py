@@ -4,6 +4,7 @@ import streamlit as st
 import yfinance as yf
 import auswahl
 import design
+import detail
 from maerkte import MAERKTE
 
 USD_ABSCHLUSS = {"NOVN.SW", "ABBN.SW", "LOGN.SW", "ALC.SW", "AMRZ.SW", "TEMN.SW"}
@@ -76,10 +77,10 @@ def pruefe(k):
     marge_s = (wert - kurs) / wert if wert > 0 else -1
     punkte = int(sum([roe >= .15, marge >= .10, schuld <= .5, wachstum >= .05, fcf > 0, marge_s >= .25]))
     try:
-        firma = t.history_metadata.get("longName") or k
+        name = t.history_metadata.get("longName") or k
     except Exception:
-        firma = k
-    return {"Name": firma, "Kürzel": k, "Buffett /6": punkte, "Kurs": round(kurs, 2),
+        name = k
+    return {"Name": name, "Kürzel": k, "Buffett /6": punkte, "Kurs": round(kurs, 2),
             "Heute %": round((kurs / h["Close"].iloc[-2] - 1) * 100, 2),
             "Innerer Wert": round(wert, 2) if wert else None,
             "Sicherheit %": round(marge_s * 100) if wert else None,
@@ -108,7 +109,7 @@ def aktienfinder():
     if not zeilen:
         st.info("Links einen Markt wählen und auf «Suchen» klicken.")
     else:
-        df = pd.DataFrame(zeilen).sort_values("Buffett /6", ascending=False)
+        df = pd.DataFrame(zeilen).sort_values("Buffett /6", ascending=False).reset_index(drop=True)
         spalten = ["Name", "Kürzel", "Kurs", "Heute %", "Buffett /6"]
         a, b = st.columns(2)
         with a, st.container(key="karte_gewinner"):
@@ -127,21 +128,11 @@ def aktienfinder():
                 st.dataframe(treffer, hide_index=True)
 
         with st.container(key="karte_detail"):
-            namen = dict(zip(df["Kürzel"], df["Name"]))
-            wahl = st.selectbox("Aktie im Detail", df["Kürzel"], format_func=lambda k: f"{namen[k]} ({k})")
-            z = df[df["Kürzel"] == wahl].iloc[0]
-            m = st.columns(4)
-            m[0].metric("Kurs", z["Kurs"], f"{z['Heute %']:+.2f} %")
-            m[1].metric("Buffett", f"{z['Buffett /6']}/6")
-            m[2].metric("Kaufzone", f"{z['Zone unten']} - {z['Zone oben']}")
-            m[3].metric("Status", z["Status"])
-            kurve = verlauf(wahl)[["Close"]].rename(columns={"Close": "Kurs"})
-            kurve["Zone oben"], kurve["Zone unten"] = z["Zone oben"], z["Zone unten"]
-            st.line_chart(kurve, color=["#6c55e0", "#2e9e6b", "#d9822b"])
+            detail.zeige(df)
 
         with st.container(key="karte_alle"):
-            st.subheader("Alle Aktien")
-            st.dataframe(df, hide_index=True)
+            st.subheader("Alle Aktien (anklicken für Details)")
+            detail.tabelle(df)
 
     if fehler:
         with st.expander(f"Nicht bewertet ({len(fehler)})"):
