@@ -5,7 +5,7 @@ from analysis.value_quality import kriterien
 from components.charts import kerzen
 from components.metric_cards import karten
 from components.tables import ergebnis
-
+from components import watch
 @st.cache_data(ttl=3600, show_spinner=False)
 def jahreszahlen(k):
     try:
@@ -31,7 +31,7 @@ def seite():
     k = st.selectbox("Aktie", alle, index=alle.index(merk) if merk in alle else 0,
                      format_func=lambda x: f"{namen[x]} ({x})")
     z = df[df["Kürzel"] == k].iloc[0]
-
+        watch.knopf(k)
     felder = ["Kurs", "Heute %", "Buffett /6", "Innerer Wert", "Sicherheit %", "Status"]
     karten([(n, zahl(z[n])) for n in felder])
     kerzen(k, z)
