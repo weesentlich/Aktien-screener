@@ -10,4 +10,5 @@ st.navigation([
     st.Page("views/bewegungen.py", title="Tagesbewegungen", icon="📈"),
     st.Page("views/analyse.py", title="Aktienanalyse", icon="📊"),
     st.Page("views/barometer.py", title="Börsenbarometer", icon="🌍"),
+    st.Page("views/watchlist.py", title="Watchlist", icon="⭐", url_path="watchlist"),
 ]).run()
