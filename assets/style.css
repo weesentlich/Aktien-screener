@@ -1,0 +1,15 @@
+.stApp {background:#f1f4fc; color:#14213d}
+header[data-testid="stHeader"] {background:transparent}
+h1,h2,h3 {color:#14213d !important}
+section[data-testid="stSidebar"] {background:#0f1f45}
+section[data-testid="stSidebar"] :is(h2,h3,label,p,span) {color:#fff}
+section[data-testid="stSidebar"] :is(button,[data-baseweb="select"],[data-testid="stExpander"]) :is(p,span,label) {color:#14213d}
+section[data-testid="stSidebar"] button[kind="primary"] p {color:#fff}
+.band {overflow:hidden; background:#0f1f45; border-radius:12px; padding:9px 0; white-space:nowrap}
+.lauf {display:inline-block; animation:lauf 45s linear infinite}
+.lauf:hover {animation-play-state:paused}
+.lauf span {display:inline-block; background:#1b2f63; color:#fff; border-radius:9px; padding:5px 12px; margin:0 5px}
+.auf {color:#4ade80} .ab {color:#ff7b7b}
+@keyframes lauf {to {transform:translateX(-50%)}}
+.raster {display:grid; grid-template-columns:repeat(auto-fit,minmax(125px,1fr)); gap:10px; margin-bottom:14px}
+.kachel {background:#fff; border-radius:12px; padding:12px; color:#14213d}
