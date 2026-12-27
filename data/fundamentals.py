@@ -19,13 +19,22 @@ def pruefe(k):
         raise ValueError("Negatives Eigenkapital")
     roe = g.iloc[0] / eigen
     marge = g.iloc[0] / zeile(er, "Total Revenue").iloc[0]
-    schuld = (zeile(bilanz, "Total Debt").iloc[0] if "Total Debt" in bilanz.index else 0) / eigen
+    hinweise = []
+    if "Total Debt" in bilanz.index and not bilanz.loc["Total Debt"].dropna().empty:
+        schuld = bilanz.loc["Total Debt"].dropna().iloc[0] / eigen
+    else:
+        schuld = 0
+        hinweise.append("Schulden fehlen")
     fcf = zeile(geld, "Free Cash Flow").head(4).mean() / zeile(bilanz, "Ordinary Shares Number").iloc[0]
-    fcf = in_kurswaehrung(k, fcf)
     h = kurse(k)
+    fcf, waehrung = in_kurswaehrung(k, t, fcf)
+    if waehrung:
+        hinweise.append(waehrung)
     kurs, unten, oben, stopp, status = einstieg(h)
     wert = innerer_wert(fcf, wachstum) if fcf > 0 else 0
     sicher = (wert - kurs) / wert if wert > 0 else -1
+    if wert > 3 * kurs:
+        hinweise.append("Wert auffällig hoch")
     punkte = int(sum(kriterien(roe, marge, schuld, wachstum, fcf, sicher).values()))
     try:
         name = t.history_metadata.get("longName") or k
@@ -38,4 +47,5 @@ def pruefe(k):
             "EK-Rendite %": round(roe * 100), "Marge %": round(marge * 100),
             "Schulden/EK": round(schuld, 2), "Wachstum %": round(wachstum * 100),
             "Zone unten": round(unten, 2), "Zone oben": round(oben, 2), "Stopp unter": round(stopp, 2),
-            "Chart": status, "Status": status if punkte == 6 else "Kein Kauf"}
+            "Chart": status, "Status": status if punkte == 6 else "Kein Kauf",
+            "Daten": ", ".join(hinweise) or "ok"}
