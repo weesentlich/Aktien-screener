@@ -7,8 +7,14 @@ from data.data_quality import zeile, in_kurswaehrung
 from data.market_data import kurse
 
 @st.cache_data(ttl=3600, show_spinner=False)
-def pruefe(k):
+def pruefe(k, zins, max_wachstum, mindest):
     t = yf.Ticker(k)
+    try:
+        branche = t.info.get("industry") or ""
+    except Exception:
+        branche = ""
+    if branche.startswith(("Banks", "Insurance")) and "Broker" not in branche:
+        raise ValueError("Bank oder Versicherung, Kriterien nicht geeignet")
     er, bilanz, geld = t.income_stmt, t.balance_sheet, t.cashflow
     g = zeile(er, "Net Income")
     if len(g) < 3 or g.iloc[0] <= 0 or g.iloc[-1] <= 0:
@@ -19,7 +25,7 @@ def pruefe(k):
         raise ValueError("Negatives Eigenkapital")
     roe = g.iloc[0] / eigen
     marge = g.iloc[0] / zeile(er, "Total Revenue").iloc[0]
-    hinweise = []
+    hinweise = [] if branche else ["Branche ungeprüft"]
     if "Total Debt" in bilanz.index and not bilanz.loc["Total Debt"].dropna().empty:
         schuld = bilanz.loc["Total Debt"].dropna().iloc[0] / eigen
     else:
@@ -31,11 +37,13 @@ def pruefe(k):
     if waehrung:
         hinweise.append(waehrung)
     kurs, unten, oben, stopp, status = einstieg(h)
-    wert = innerer_wert(fcf, wachstum) if fcf > 0 else 0
+    wert = innerer_wert(fcf, wachstum, zins, max_wachstum) if fcf > 0 else 0
     sicher = (wert - kurs) / wert if wert > 0 else -1
     if wert > 3 * kurs:
         hinweise.append("Wert auffällig hoch")
-    punkte = int(sum(kriterien(roe, marge, schuld, wachstum, fcf, sicher).values()))
+    elif 0 < wert < kurs / 3:
+        hinweise.append("Wert auffällig tief")
+    punkte = int(sum(kriterien(roe, marge, schuld, wachstum, fcf, sicher, mindest).values()))
     try:
         name = t.history_metadata.get("longName") or k
     except Exception:
