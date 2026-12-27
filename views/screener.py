@@ -4,13 +4,23 @@ from components.sidebar import auswahl
 from components.tables import ergebnis
 from data.fundamentals import pruefe
 
+def regler(text, schluessel, von, bis, standard):
+    st.session_state[schluessel] = st.session_state.get(schluessel, standard)
+    return st.slider(text, von, bis, key=schluessel) / 100
+
 liste, start = auswahl()
+with st.sidebar.expander("🎛️ Annahmen"):
+    zins = regler("Abzinsung %", "e_zins", 7, 12, 9)
+    max_wachstum = regler("Höchstes Wachstum %", "e_wachstum", 0, 20, 15)
+    mindest = regler("Sicherheitsmarge %", "e_marge", 0, 50, 25)
+
 st.title("🔍 Aktien-Screener")
 if start:
+    st.session_state["mindest"] = mindest
     zeilen, fehler, balken = [], [], st.progress(0.0)
     for n, k in enumerate(liste, 1):
         try:
-            zeilen.append(pruefe(k))
+            zeilen.append(pruefe(k, zins, max_wachstum, mindest))
         except Exception as e:
             fehler.append(f"{k}: {e}")
         balken.progress(n / len(liste))
