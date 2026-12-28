@@ -14,5 +14,5 @@ section[data-testid="stSidebar"] button[kind="primary"] p {color:#fff}
 .raster {display:grid; grid-template-columns:repeat(auto-fit,minmax(125px,1fr)); gap:10px; margin-bottom:14px}
 .kachel {background:#fff; border-radius:12px; padding:12px; color:#14213d}
 section[data-testid="stSidebar"] [data-testid="stExpander"] details {background:#fff; border-radius:10px}
-section[data-testid="stSidebar"] button[kind$="Active"] {background:#1f5eea !important; border-color:#8fb0f5 !important}
-section[data-testid="stSidebar"] button[kind$="Active"] :is(p,span) {color:#fff !important}
+section[data-testid="stSidebar"] [data-testid$="Active"] {background:#1f5eea !important; border-color:#8fb0f5 !important}
+section[data-testid="stSidebar"] [data-testid$="Active"] * {color:#fff !important}
