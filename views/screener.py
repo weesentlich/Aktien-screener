@@ -1,8 +1,18 @@
 import time
 import streamlit as st
+import yfinance as yf
 from components.sidebar import auswahl
 from components.tables import ergebnis
 from data.fundamentals import pruefe
+
+@st.cache_data(ttl=86400, show_spinner=False)
+def firmenname(k):
+    try:
+        t = yf.Ticker(k)
+        t.history(period="5d")
+        return t.history_metadata.get("longName") or k
+    except Exception:
+        return k
 
 def regler(text, schluessel, von, bis, standard):
     st.session_state[schluessel] = st.session_state.get(schluessel, standard)
@@ -22,7 +32,7 @@ if start:
         try:
             zeilen.append(pruefe(k, zins, max_wachstum, mindest))
         except Exception as e:
-            fehler.append(f"{k}: {e}")
+            fehler.append({"Name": firmenname(k), "Kürzel": k, "Grund": str(e)})
         balken.progress(n / len(liste))
         time.sleep(0.5)
     st.session_state["ergebnis"] = (zeilen, fehler)
@@ -40,5 +50,5 @@ else:
         st.switch_page("views/analyse.py")
 if fehler:
     with st.expander(f"Nicht bewertet ({len(fehler)})"):
-        st.write(fehler)
+        st.dataframe(fehler, hide_index=True)
 st.caption("Bewertung nach Prinzipien des klassischen Value-Investings, Einstieg nach vereinfachtem Fibonacci-Modell. Keine Anlageberatung.")
