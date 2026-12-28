@@ -24,7 +24,9 @@ def pruefe(k, zins, max_wachstum, mindest):
     if eigen <= 0:
         raise ValueError("Negatives Eigenkapital")
     roe = g.iloc[0] / eigen
-    marge = g.iloc[0] / zeile(er, "Total Revenue").iloc[0]
+        umsatz = er.reindex(["Total Revenue", "Operating Revenue"])[g.index[0]].dropna()
+    if umsatz.empty: raise ValueError("Angabe fehlt: Umsatz")
+    marge = g.iloc[0] / umsatz.iloc[0]
     hinweise = [] if branche else ["Branche ungeprüft"]
     if "Total Debt" in bilanz.index and not bilanz.loc["Total Debt"].dropna().empty:
         schuld = bilanz.loc["Total Debt"].dropna().iloc[0] / eigen
