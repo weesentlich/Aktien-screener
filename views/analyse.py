@@ -36,6 +36,11 @@ def seite():
 
     felder = ["Kurs", "Heute %", "Buffett /6", "Innerer Wert", "Sicherheit %", "Status"]
     karten([(n, zahl(z[n])) for n in felder])
+
+    st.subheader(f"AVT-Score: {z['AVT']} von 100")
+    for spalte, (name, kurz, maximum) in zip(st.columns(3), [("Value", "V", 40), ("Qualität", "Q", 40), ("Timing", "T", 20)]):
+        spalte.progress(int(z[kurz]) / maximum, text=f"{name}: {z[kurz]} / {maximum}")
+
     kerzen(k, z)
 
     wert = z["Innerer Wert"] if pd.notna(z["Innerer Wert"]) else 0
@@ -51,8 +56,7 @@ def seite():
     b.write(f"Chart: {z['Chart']}")
 
     st.subheader("Top Aktien im Vergleich")
-    top = df.sort_values(["Buffett /6", "Sicherheit %"], ascending=False).head(5)
-    st.dataframe(top[["Name", "Kurs", "Innerer Wert", "Sicherheit %", "Buffett /6", "Status"]], hide_index=True)
+    st.dataframe(df.head(5)[["Name", "AVT", "Kurs", "Innerer Wert", "Sicherheit %", "Buffett /6", "Status"]], hide_index=True)
 
     if z["Buffett /6"] == 6:
         urteil = "erfüllt alle sechs Kriterien"
