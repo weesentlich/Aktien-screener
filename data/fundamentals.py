@@ -24,8 +24,9 @@ def pruefe(k, zins, max_wachstum, mindest):
     if eigen <= 0:
         raise ValueError("Negatives Eigenkapital")
     roe = g.iloc[0] / eigen
-        umsatz = er.reindex(["Total Revenue", "Operating Revenue"])[g.index[0]].dropna()
-    if umsatz.empty: raise ValueError("Angabe fehlt: Umsatz")
+    umsatz = er.reindex(["Total Revenue", "Operating Revenue"])[g.index[0]].dropna()
+    if umsatz.empty:
+        raise ValueError("Angabe fehlt: Umsatz")
     marge = g.iloc[0] / umsatz.iloc[0]
     hinweise = [] if branche else ["Branche ungeprüft"]
     if "Total Debt" in bilanz.index and not bilanz.loc["Total Debt"].dropna().empty:
@@ -45,6 +46,8 @@ def pruefe(k, zins, max_wachstum, mindest):
         hinweise.append("Wert auffällig hoch")
     elif 0 < wert < kurs / 3:
         hinweise.append("Wert auffällig tief")
+    if marge > 0.4 and roe > 0.6 or wachstum > 0.5:
+        hinweise.append("Sondereffekt möglich")
     punkte = int(sum(kriterien(roe, marge, schuld, wachstum, fcf, sicher, mindest).values()))
     try:
         name = t.history_metadata.get("longName") or k
