@@ -34,7 +34,7 @@ def seite():
     z = df[df["Kürzel"] == k].iloc[0]
     watch.knopf(k)
 
-    felder = ["Kurs", "Heute %", "Buffett /6", "Innerer Wert", "Sicherheit %", "Status"]
+    felder = ["Kurs", "Heute %", "Value-Check /6", "Innerer Wert", "Sicherheit %", "Status"]
     karten([(n, zahl(z[n])) for n in felder])
 
     st.subheader(f"AVT-Score: {z['AVT']} von 100")
@@ -46,7 +46,7 @@ def seite():
     wert = z["Innerer Wert"] if pd.notna(z["Innerer Wert"]) else 0
     sicher = z["Sicherheit %"] / 100 if pd.notna(z["Sicherheit %"]) else -1
     a, b = st.columns(2)
-    a.subheader("Buffett-Prüfung")
+    a.subheader("Value-Investing-Prüfung")
     for name, ok in kriterien(z["EK-Rendite %"] / 100, z["Marge %"] / 100, z["Schulden/EK"],
                               z["Wachstum %"] / 100, wert, sicher).items():
         a.write(("✅ " if ok else "❌ ") + name)
@@ -56,12 +56,12 @@ def seite():
     b.write(f"Chart: {z['Chart']}")
 
     st.subheader("Top Aktien im Vergleich")
-    st.dataframe(df.head(5)[["Name", "AVT", "Kurs", "Innerer Wert", "Sicherheit %", "Buffett /6", "Status"]], hide_index=True)
+    st.dataframe(df.head(5)[["Name", "AVT", "Kurs", "Innerer Wert", "Sicherheit %", "Value-Check /6", "Status"]], hide_index=True)
 
-    if z["Buffett /6"] == 6:
+    if z["Value-Check /6"] == 6:
         urteil = "erfüllt alle sechs Kriterien"
     else:
-        urteil = f"erfüllt {z['Buffett /6']} von 6 Kriterien und ist nach deinen Regeln kein Kauf"
+        urteil = f"erfüllt {z['Value-Check /6']} von 6 Kriterien und ist nach deinen Regeln kein Kauf"
     st.info(f"🎯 Fazit: {namen[k]} {urteil}. Chart: {z['Chart']}. Keine Anlageberatung.")
 
     jahre = jahreszahlen(k)

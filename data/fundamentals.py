@@ -48,7 +48,7 @@ def pruefe(k, zins, max_wachstum, mindest):
         name = t.history_metadata.get("longName") or k
     except Exception:
         name = k
-    return {"Name": name, "Kürzel": k, "Buffett /6": punkte, "Kurs": round(kurs, 2),
+    return {"Name": name, "Kürzel": k, "Value-Check /6": punkte, "Kurs": round(kurs, 2),
             "Heute %": round((kurs / h["Close"].iloc[-2] - 1) * 100, 2),
             "Innerer Wert": round(wert, 2) if wert else None,
             "Sicherheit %": round(sicher * 100) if wert else None,

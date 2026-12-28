@@ -11,4 +11,4 @@ def ergebnis():
     punkte = [teile(z, mindest) for _, z in df.iterrows()]
     df.insert(2, "AVT", [sum(p) for p in punkte])
     df["V"], df["Q"], df["T"] = zip(*punkte)
-    return df.sort_values(["AVT", "Buffett /6"], ascending=False).reset_index(drop=True), fehler
+    return df.sort_values(["AVT", "Value-Check /6"], ascending=False).reset_index(drop=True), fehler

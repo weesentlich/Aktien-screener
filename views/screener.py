@@ -41,4 +41,4 @@ else:
 if fehler:
     with st.expander(f"Nicht bewertet ({len(fehler)})"):
         st.write(fehler)
-st.caption("Vereinfachtes Fibonacci-Modell, nicht Borns Originalmethode. Keine Anlageberatung.")
+st.caption("Bewertung nach Prinzipien des klassischen Value-Investings, Einstieg nach vereinfachtem Fibonacci-Modell. Keine Anlageberatung.")
