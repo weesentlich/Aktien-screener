@@ -1,8 +1,15 @@
 import pandas as pd
+import plotly.graph_objects as go
 import streamlit as st
 import yfinance as yf
+from components.metric_cards import karten
 from components.tables import ergebnis
 from data.data_quality import zeile, in_kurswaehrung
+
+# grosse Banken und Versicherer, falls Yahoo die Branche nicht liefert
+FINANZ = set("""SREN.SW ZURN.SW SLHN.SW UBSG.SW BAER.SW BALN.SW HELN.SW VONN.SW CMBN.SW
+JPM BAC WFC C GS MS ALV.DE MUV2.DE HNR1.DE DBK.DE CBK.DE TLX.DE HSBA.L BARC.L LLOY.L
+NWG.L STAN.L AV.L LGEN.L PRU.L PHNX.L MNG.L 8306.T 8316.T 8411.T 8766.T 8725.T 8750.T""".split())
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def geldfluss(k):
@@ -10,16 +17,15 @@ def geldfluss(k):
     reihe = zeile(t.cashflow, "Free Cash Flow").head(4)
     aktien = zeile(t.balance_sheet, "Ordinary Shares Number").iloc[0]
     t.history(period="5d")
-    fcf, hinweis = in_kurswaehrung(k, t, min(reihe.mean(), reihe.iloc[0]) / aktien)
-    return fcf, hinweis
+    return in_kurswaehrung(k, t, min(reihe.mean(), reihe.iloc[0]) / aktien)
 
-def rechne(fcf, wachstum, zins, ende=0.02):
+def rechne(fcf, wachstum, zins):
     jahre, c = [], fcf
     for jahr in range(1, 11):
         c *= 1 + wachstum
-        jahre.append({"Jahr": jahr, "Geldfluss je Aktie": c, "Heute wert": c / (1 + zins) ** jahr})
-    endwert = c * (1 + ende) / (zins - ende) / (1 + zins) ** 10
-    return sum(j["Heute wert"] for j in jahre) + endwert, jahre, endwert
+        jahre.append((jahr, c, c / (1 + zins) ** jahr))
+    endwert = c * 1.02 / (zins - 0.02) / (1 + zins) ** 10
+    return sum(j[2] for j in jahre) + endwert, jahre, endwert
 
 st.title("💎 Value-Finder")
 df, _ = ergebnis()
@@ -27,51 +33,6 @@ if df is None:
     st.info("Zuerst im Aktien-Screener eine Prüfung starten.")
     st.stop()
 
-a, b, c, d = st.columns(4)
-stufe = a.selectbox("Qualität", [40, 32], format_func={40: "5 von 5", 32: "mind. 4 von 5"}.get)
-zins = b.slider("Abzinsung %", 8, 12, 10) / 100
-hoechst = c.slider("Höchstes Wachstum %", 0, 12, 8) / 100
-abschlag = d.slider("Mindestabschlag %", 20, 50, 30)
-
-gute = df[df["Q"] >= stufe]
-zeilen, merk, offen = [], {}, []
-with st.spinner("Werte werden berechnet ..."):
-    for _, z in gute.iterrows():
-        k = z["Kürzel"]
-        try:
-            fcf, hinweis = geldfluss(k)
-            if not fcf > 0:
-                raise ValueError("Geldfluss nicht positiv")
-            g = max(0, min(z["Wachstum %"] / 100, hoechst))
-            wert = rechne(fcf, g, zins)[0]
-            rabatt = (1 - z["Kurs"] / wert) * 100
-            merk[k] = (z["Name"], fcf, g, z["Kurs"])
-            zeilen.append({"Name": z["Name"], "Kürzel": k, "Kurs": z["Kurs"],
-                           "Konservativer Wert": round(wert, 2), "Abschlag %": round(rabatt),
-                           "Treffer": "✅" if rabatt >= abschlag else "",
-                           "Hinweis": ", ".join(x for x in [z["Daten"], hinweis] if x and x != "ok")})
-        except Exception as e:
-            offen.append(f"{z['Name']}: {e}")
-
-st.caption(f"{len(df)} bewertet, {len(gute)} erfüllen die Qualitätsstufe")
-if zeilen:
-    liste = pd.DataFrame(zeilen).sort_values("Abschlag %", ascending=False)
-    treffer = liste[liste["Treffer"] == "✅"]
-    st.subheader(f"Mindestens {abschlag} % unter dem Wert: {len(treffer)}")
-    st.dataframe(treffer, hide_index=True)
-    st.subheader("Alle Qualitätsunternehmen")
-    st.dataframe(liste, hide_index=True)
-
-    k = st.selectbox("Rechnung nachvollziehen", list(merk), format_func=lambda x: f"{merk[x][0]} ({x})")
-    name, fcf, g, kurs = merk[k]
-    wert, jahre, endwert = rechne(fcf, g, zins)
-    st.write(f"Start: {fcf:,.2f} Geldfluss je Aktie, Wachstum {g:.1%}, Abzinsung {zins:.0%}, danach 2 % pro Jahr.")
-    st.dataframe(pd.DataFrame(jahre).round(2), hide_index=True)
-    st.write(f"Summe 10 Jahre: **{wert - endwert:,.2f}** + Endwert: **{endwert:,.2f}** = Wert: **{wert:,.2f}**")
-    st.write(f"Der Endwert macht **{endwert / wert:.0%}** des Ergebnisses aus. Je höher, desto unsicherer.")
-    for spalte, (titel, dg, dz) in zip(st.columns(3), [("Vorsichtig", -0.03, 0.01), ("Basis", 0, 0), ("Günstig", 0.02, -0.01)]):
-        spalte.metric(titel, f"{rechne(fcf, max(0, g + dg), zins + dz)[0]:,.2f}", f"Kurs {kurs:,.2f}", delta_color="off")
-if offen:
-    with st.expander(f"Ohne Wert ({len(offen)})"):
-        st.write(offen)
-st.caption("Schätzung aus automatischen Daten. Keine Anlageberatung.")
+abschlag = st.slider("Mindestabschlag %", 10, 50, 30)
+with st.expander("⚙️ Annahmen"):
+    stufe = st.radio("Qualität", [40, 32],
