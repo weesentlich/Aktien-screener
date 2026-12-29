@@ -1,0 +1,3 @@
+LOGN.SW
+MSFT
+BCHN.SW
