@@ -8,7 +8,6 @@ ticker.laufband()
 st.navigation([
     st.Page("views/screener.py", title="Aktien-Screener", icon="🔍", default=True),
     st.Page("views/valuefinder.py", title="Value-Finder", icon="💎", url_path="value"),
-    st.Page("views/bewegungen.py", title="Tagesbewegungen", icon="📈"),
     st.Page("views/analyse.py", title="Aktienanalyse", icon="📊"),
     st.Page("views/barometer.py", title="Börsenbarometer", icon="🌍"),
     st.Page("views/watchlist.py", title="Watchlist", icon="⭐", url_path="watchlist"),
