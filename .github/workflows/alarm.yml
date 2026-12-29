@@ -1,0 +1,33 @@
+name: Value-Alarm
+on:
+  schedule:
+    - cron: "30 6 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      abschlag:
+        description: "Mindestabschlag in %"
+        default: "30"
+permissions:
+  contents: read
+  issues: write
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install yfinance pandas
+      - run: python alarm.py
+        env:
+          ABSCHLAG: ${{ inputs.abschlag || '30' }}
+      - name: Meldung erstellen
+        if: hashFiles('meldung.md') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TITEL=$(cat titel.txt)
+          if ! gh issue list --state open --json title --jq '.[].title' | grep -Fxq "$TITEL"; then
+            gh issue create --title "$TITEL" --body-file meldung.md
+          fi
