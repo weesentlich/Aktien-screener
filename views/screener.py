@@ -38,6 +38,7 @@ if start:
     st.session_state["ergebnis"] = (zeilen, fehler)
 
 df, fehler = ergebnis()
+if df is not None and (df["Heute %"].abs() >= 8).any(): st.warning("⚡ Starke Tagesbewegung: " + " · ".join(f"{z['Name']} {z['Heute %']:+.1f} %" for _, z in df[df["Heute %"].abs() >= 8].iterrows()))
 if df is None:
     st.info("Links einen Markt wählen und die Prüfung starten.")
 else:
