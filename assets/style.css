@@ -15,5 +15,6 @@ section[data-testid="stSidebar"] button[kind="primary"] p {color:#fff}
 .kachel {background:#fff; border-radius:12px; padding:12px; color:#14213d}
 section[data-testid="stSidebar"] [data-testid="stExpander"] details {background:#fff; border-radius:10px}
 section[data-testid="stSidebar"] button:not([kind="primary"]):not([data-testid*="primary"]) {background-color:#ffffff !important}
-section[data-testid="stSidebar"] button:is([aria-checked="true"],[aria-pressed="true"],[aria-selected="true"],[kind$="Active"],[data-testid$="Active"]) {background-color:#bcd2ff !important; border:2px solid #1f5eea !important}
+section[data-testid="stSidebar"] button[data-variant][aria-checked="true"] {background-color:#f5b400 !important; border:2px solid #ffd45c !important}
+section[data-testid="stSidebar"] button[data-variant][aria-checked="true"] :is(p,span) {color:#0f1f45 !important; font-weight:700}
 .stDialog, [data-testid="stDialog"] {background-color: rgba(15,31,69,0.55) !important}
