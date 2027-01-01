@@ -12,5 +12,5 @@ def teile(z, mindest):
         value = round(40 * min(max(sicher / 100 / mindest, 0), 1))
     qualitaet = 8 * sum([bool(z["EK-Rendite %"] >= 15), bool(z["Marge %"] >= 10),
                          bool(z["Schulden/EK"] <= 0.5), bool(z["Wachstum %"] >= 5),
-                         bool(pd.notna(z["Innerer Wert"]))])
+                         bool(z["Geldfluss ok"])])
     return value, qualitaet, TIMING.get(z["Chart"], 0)
