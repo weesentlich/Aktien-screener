@@ -2,7 +2,6 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 import yfinance as yf
-from components.metric_cards import karten
 from components.tables import ergebnis
 from data.data_quality import zeile, in_kurswaehrung
 
@@ -27,14 +26,35 @@ def rechne(fcf, wachstum, zins):
     endwert = c * 1.02 / (zins - 0.02) / (1 + zins) ** 10
     return sum(j[2] for j in jahre) + endwert, jahre, endwert
 
+STIL = """<style>
+[class*="st-key-vf_"] {background:#fff; padding:14px 18px}
+[class*="st-key-vf_"] button p {font-weight:700; font-size:1.05rem; text-align:left}
+.skala {position:relative; height:12px; background:#e8ecf7; border-radius:6px; margin:6px 0 22px}
+.skala i {position:absolute; left:0; top:0; height:12px; border-radius:6px}
+.skala b {position:absolute; top:-4px; width:3px; height:20px; background:#14213d}
+.skala u {position:absolute; top:-4px; width:0; height:20px; border-left:2px dashed #888}
+.skala small {position:absolute; top:16px; transform:translateX(-50%); white-space:nowrap; color:#5b6478; font-size:11px}
+</style>"""
+
+def skala(p, grenze):
+    ende = max(p, 100) * 1.12
+    farbe = "#1faa59" if p <= grenze else "#8fb0f5"
+    return (f"<div class='skala'><i style='width:{p / ende:.1%};background:{farbe}'></i>"
+            f"<b style='left:{grenze / ende:.1%}'></b><small style='left:{grenze / ende:.1%}'>Kaufgrenze</small>"
+            f"<u style='left:{100 / ende:.1%}'></u><small style='left:{100 / ende:.1%}'>Innerer Wert</small></div>")
+
+st.markdown(STIL, unsafe_allow_html=True)
 st.title("💎 Value-Finder")
+st.caption("Qualitätsfirmen, deren Kurs deutlich unter einem vorsichtig berechneten Wert liegt.")
 df, _ = ergebnis()
 if df is None:
     st.info("Zuerst im Aktien-Screener eine Prüfung starten.")
     st.stop()
 
-abschlag = st.slider("Mindestabschlag %", 10, 50, 30)
-with st.expander("⚙️ Annahmen"):
+links, rechts = st.columns([4, 1], vertical_alignment="bottom")
+abschlag = links.segmented_control("Mindestens so viel günstiger", [20, 30, 40, 50], default=30,
+                                   format_func=lambda x: f"{x} %") or 30
+with rechts.popover("⚙️ Annahmen", width="stretch"):
     stufe = st.radio("Qualität", [40, 32], horizontal=True,
                      format_func={40: "5 von 5", 32: "mind. 4 von 5"}.get)
     zins = st.slider("Abzinsung %", 8, 12, 10) / 100
@@ -60,40 +80,51 @@ if not firmen:
     st.stop()
 
 reihenfolge = sorted(firmen, key=lambda k: firmen[k]["kurs"] / firmen[k]["wert"])
-prozent = [firmen[k]["kurs"] / firmen[k]["wert"] * 100 for k in reihenfolge]
 grenze = 100 - abschlag
-treffer = sum(p <= grenze for p in prozent)
-st.subheader(f"{treffer} Treffer von {len(firmen)} Firmen")
+treffer = sum(firmen[k]["kurs"] / firmen[k]["wert"] * 100 <= grenze for k in reihenfolge)
+a, b = st.columns(2)
+a.metric("Treffer", treffer, border=True)
+b.metric("Qualitätsfirmen bewertet", len(firmen), border=True)
+if st.session_state.get("vf_wahl") not in firmen:
+    st.session_state["vf_wahl"] = reihenfolge[0]
 
-f = go.Figure(go.Bar(x=prozent, y=[f"{firmen[k]['name']} ({k})" for k in reihenfolge], orientation="h",
-                     marker_color=["#1faa59" if p <= grenze else "#8fb0f5" for p in prozent],
-                     text=[f"{p:.0f} %" for p in prozent], textposition="auto"))
-f.add_vline(x=grenze, line_width=3, line_color="#14213d", annotation_text="Kaufgrenze")
-f.add_vline(x=100, line_dash="dot", line_color="#888888", annotation_text="Innerer Wert")
-f.update_layout(template="plotly_white", height=140 + 45 * len(firmen), margin=dict(l=10, r=10, t=30, b=10),
-                xaxis_title="Kurs in % des inneren Werts", yaxis_autorange="reversed")
-st.plotly_chart(f, theme=None)
+for k in reihenfolge:
+    d = firmen[k]
+    ziel = d["wert"] * grenze / 100
+    with st.container(border=True, key=f"vf_{k}"):
+        a, b, c, e = st.columns([2.4, 1, 1, 1], vertical_alignment="center")
+        if a.button(d["name"], key=f"wahl {k}", type="tertiary"):
+            st.session_state["vf_wahl"] = k
+        if d["kurs"] <= ziel:
+            a.badge("Unter der Kaufgrenze", color="green")
+        else:
+            a.badge(f"Noch {1 - ziel / d['kurs']:.0%} Rückgang nötig", color="gray")
+        b.metric("Kurs", f"{d['kurs']:,.2f}")
+        c.metric("Innerer Wert", f"{d['wert']:,.2f}")
+        e.metric("Kaufgrenze", f"{ziel:,.2f}")
+        st.markdown(skala(d["kurs"] / d["wert"] * 100, grenze), unsafe_allow_html=True)
 
-k = st.selectbox("Firma ansehen", reihenfolge, format_func=lambda x: f"{firmen[x]['name']} ({x})")
+k = st.session_state["vf_wahl"]
 d = firmen[k]
-karten([("Kurs", f"{d['kurs']:,.2f}"), ("Innerer Wert", f"{d['wert']:,.2f}"),
-        ("Kaufgrenze", f"{d['wert'] * grenze / 100:,.2f}")])
-if d["hinweis"]:
-    st.warning(f"Bitte prüfen: {d['hinweis']}")
-
 wert, jahre, endwert = rechne(d["fcf"], d["g"], zins)
-g = go.Figure([go.Bar(x=[j[0] for j in jahre], y=[j[1] for j in jahre], name="Erwartet", marker_color="#c5d4f7"),
-               go.Bar(x=[j[0] for j in jahre], y=[j[2] for j in jahre], name="Heute wert", marker_color="#1f5eea")])
-g.update_layout(template="plotly_white", height=300, title="Geldfluss je Aktie, 10 Jahre",
-                legend=dict(orientation="h"), margin=dict(l=10, r=10, t=50, b=10))
-g.update_xaxes(dtick=1)
-st.plotly_chart(g, theme=None)
-
-with st.expander("🧮 Ganze Rechnung anzeigen"):
-    st.write(f"Start: {d['fcf']:,.2f} je Aktie, Wachstum {d['g']:.1%}, Abzinsung {zins:.0%}, danach 2 % pro Jahr.")
-    st.dataframe(pd.DataFrame(jahre, columns=["Jahr", "Geldfluss", "Heute wert"]).round(2), hide_index=True)
-    st.write(f"10 Jahre: {wert - endwert:,.2f} + Endwert: {endwert:,.2f} = **{wert:,.2f}**")
-    st.write(f"Der Endwert macht {endwert / wert:.0%} aus. Je höher, desto unsicherer.")
+with st.container(border=True, key="vf_detail"):
+    st.subheader(f"So entsteht der Wert: {d['name']}")
+    if d["hinweis"]:
+        st.warning(f"Bitte prüfen: {d['hinweis']}")
+    a, b, c = st.columns(3)
+    a.metric("Geldfluss je Aktie heute", f"{d['fcf']:,.2f}")
+    b.metric("Wachstum pro Jahr", f"{d['g']:.1%}")
+    c.metric("Anteil Endwert", f"{endwert / wert:.0%}", help="Wert nach Jahr 10. Je höher, desto unsicherer.")
+    g = go.Figure([go.Bar(x=[j[0] for j in jahre], y=[j[1] for j in jahre], name="Erwartet", marker_color="#c5d4f7"),
+                   go.Bar(x=[j[0] for j in jahre], y=[j[2] for j in jahre], name="Heute wert", marker_color="#1f5eea")])
+    g.update_layout(template="plotly_white", height=280, legend=dict(orientation="h"),
+                    margin=dict(l=10, r=10, t=10, b=10), xaxis_title="Jahr")
+    g.update_xaxes(dtick=1)
+    st.plotly_chart(g, theme=None)
+    with st.expander("🧮 Ganze Rechnung anzeigen"):
+        st.write(f"Abzinsung {zins:.0%}, nach 10 Jahren 2 % Wachstum pro Jahr.")
+        st.dataframe(pd.DataFrame(jahre, columns=["Jahr", "Geldfluss", "Heute wert"]).round(2), hide_index=True)
+        st.write(f"10 Jahre: {wert - endwert:,.2f} + Endwert: {endwert:,.2f} = **{wert:,.2f}**")
 if offen:
     with st.expander(f"Ohne Wert ({len(offen)})"):
         st.write(offen)
