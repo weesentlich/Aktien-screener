@@ -1,9 +1,11 @@
 import pandas as pd
 import streamlit as st
 import yfinance as yf
+from analysis.intrinsic_value import rechne
 from analysis.value_quality import kriterien
 from components import watch
 from components.charts import kerzen
+from components.firma import portraet
 from components.tables import ergebnis
 
 STIL = """<style>
@@ -78,6 +80,15 @@ def seite():
         st.metric("Kaufzone", f"{z['Zone unten']:,.2f} – {z['Zone oben']:,.2f}")
         st.metric("Stopp unter", f"{z['Stopp unter']:,.2f}")
         st.write(f"Chart: **{z['Chart']}**")
+
+    if pd.notna(wert):
+        with st.expander("🧮 So entsteht der innere Wert"):
+            _, jahre, endwert = rechne(z["Geldfluss je Aktie"], z["Wachstum genau"], z["Zins"], z["Deckel"])
+            st.write(f"Geldfluss je Aktie heute: **{z['Geldfluss je Aktie']:,.2f}** · Wachstum höchstens "
+                     f"{z['Deckel']:.0%} pro Jahr · Abzinsung {z['Zins']:.0%} · nach 10 Jahren 2 % pro Jahr")
+            st.dataframe(pd.DataFrame(jahre, columns=["Jahr", "Geldfluss", "Heute wert"]).round(2), hide_index=True)
+            st.write(f"10 Jahre: {wert - endwert:,.2f} + Endwert: {endwert:,.2f} = **{wert:,.2f}**")
+    portraet(k)
 
     zahlen, vergleich = st.tabs(["Umsatz und Gewinn", "Vergleich Top 5"])
     with zahlen:
