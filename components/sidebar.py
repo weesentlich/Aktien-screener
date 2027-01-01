@@ -38,14 +38,12 @@ def auswahl():
             titel = " ".join(MAERKTE[x] for x in laender).split()
         else:
             nach = SORT[st.pills("Sortieren nach", list(SORT), default="💰 Umsatz") or "💰 Umsatz"]
-            anzahl = st.segmented_control("Anzahl", [25, 50, 100, 200, "Alle"], default=50) or 50
+            anzahl = st.segmented_control("Anzahl", [25, 50, 100, 200, "Alle"], default=25) or 25
             try:
                 df = lade(markt).sort_values(nach, ascending=False)
                 st.caption(f"{len(df)} Aktien verfügbar")
                 titel = df["k"].tolist() if anzahl == "Alle" else df["k"].head(anzahl).tolist()
             except Exception as e:
                 st.error(f"Liste nicht geladen: {e}")
-        with st.expander("📝 Titel ändern"):
-            liste = st.text_area("Kürzel", " ".join(titel), label_visibility="collapsed").split()
-        start = oben.button(f"🔍 {len(liste)} Aktien prüfen", type="primary", disabled=not liste)
-    return liste, start
+        start = oben.button(f"🔍 {len(titel)} Aktien prüfen", type="primary", disabled=not titel)
+    return titel, start
