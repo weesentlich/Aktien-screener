@@ -38,7 +38,8 @@ def pruefe(k, zins, max_wachstum, mindest):
     else:
         schuld = 0
         hinweise.append("Schulden fehlen")
-    fcf = zeile(geld, "Free Cash Flow").head(4).mean() / zeile(bilanz, "Ordinary Shares Number").iloc[0]
+    reihe = zeile(geld, "Free Cash Flow").head(4)
+    fcf = min(reihe.mean(), reihe.iloc[0]) / zeile(bilanz, "Ordinary Shares Number").iloc[0]
     h = kurse(k)
     fcf, waehrung = in_kurswaehrung(k, t, fcf)
     if waehrung:
@@ -64,4 +65,5 @@ def pruefe(k, zins, max_wachstum, mindest):
             "Schulden/EK": round(schuld, 2), "Wachstum %": round(wachstum * 100),
             "Zone unten": round(unten, 2), "Zone oben": round(oben, 2), "Stopp unter": round(stopp, 2),
             "Chart": status, "Status": status if punkte == 6 else "Kein Kauf",
-            "Daten": ", ".join(hinweise) or "ok", "Geldfluss ok": bool(fcf > 0)}
+            "Daten": ", ".join(hinweise) or "ok", "Geldfluss ok": bool(fcf > 0),
+            "Geldfluss je Aktie": float(fcf), "Wachstum genau": float(wachstum), "Zins": zins, "Deckel": max_wachstum}
