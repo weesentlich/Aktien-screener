@@ -75,9 +75,9 @@ def regler(text, schluessel, von, bis, standard):
 
 liste, start = auswahl()
 with st.sidebar.expander("🎛️ Annahmen"):
-    zins = regler("Abzinsung %", "e_zins", 7, 12, 9)
-    max_wachstum = regler("Höchstes Wachstum %", "e_wachstum", 0, 20, 15)
-    mindest = regler("Sicherheitsmarge %", "e_marge", 0, 50, 25)
+    zins = regler("Abzinsung %", "e_zins", 7, 12, 10)
+    max_wachstum = regler("Höchstes Wachstum %", "e_wachstum", 0, 20, 8)
+    mindest = regler("Sicherheitsmarge %", "e_marge", 0, 50, 30)
 
 st.title("🔍 Aktien-Screener")
 if start:
