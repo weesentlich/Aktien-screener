@@ -49,7 +49,7 @@ if merk and st.button("Jetzt prüfen", type="primary"):
     zeilen = []
     for k in merk:
         try:
-            zeilen.append(pruefe(k, 0.09, 0.15, st.session_state.get("mindest", 0.25)))
+            zeilen.append(pruefe(k, 0.10, 0.08, st.session_state.get("mindest", 0.30)))
         except Exception as e:
             st.warning(f"{titel(k)}: {e}")
     if zeilen:
