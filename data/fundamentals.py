@@ -6,6 +6,10 @@ from analysis.value_quality import kriterien
 from data.data_quality import zeile, in_kurswaehrung
 from data.market_data import kurse
 
+FINANZ = set("""SREN.SW ZURN.SW SLHN.SW UBSG.SW BAER.SW BALN.SW HELN.SW VONN.SW CMBN.SW
+JPM BAC WFC C GS MS ALV.DE MUV2.DE HNR1.DE DBK.DE CBK.DE TLX.DE HSBA.L BARC.L LLOY.L
+NWG.L STAN.L AV.L LGEN.L PRU.L PHNX.L MNG.L 8306.T 8316.T 8411.T 8766.T 8725.T 8750.T""".split())
+
 @st.cache_data(ttl=3600, show_spinner=False)
 def pruefe(k, zins, max_wachstum, mindest):
     t = yf.Ticker(k)
@@ -13,7 +17,7 @@ def pruefe(k, zins, max_wachstum, mindest):
         branche = t.info.get("industry") or ""
     except Exception:
         branche = ""
-    if branche.startswith(("Banks", "Insurance")) and "Broker" not in branche:
+    if k in FINANZ or (branche.startswith(("Banks", "Insurance")) and "Broker" not in branche):
         raise ValueError("Bank oder Versicherung, Kriterien nicht geeignet")
     er, bilanz, geld = t.income_stmt, t.balance_sheet, t.cashflow
     g = zeile(er, "Net Income")
@@ -41,11 +45,10 @@ def pruefe(k, zins, max_wachstum, mindest):
         hinweise.append(waehrung)
     kurs, unten, oben, stopp, status = einstieg(h)
     wert = innerer_wert(fcf, wachstum, zins, max_wachstum) if fcf > 0 else 0
+    if wert and not kurs / 4 <= wert <= kurs * 4:
+        wert = 0
+        hinweise.append("Wert nicht verlässlich")
     sicher = (wert - kurs) / wert if wert > 0 else -1
-    if wert > 3 * kurs:
-        hinweise.append("Wert auffällig hoch")
-    elif 0 < wert < kurs / 3:
-        hinweise.append("Wert auffällig tief")
     if marge > 0.4 and roe > 0.6 or wachstum > 0.5:
         hinweise.append("Sondereffekt möglich")
     punkte = int(sum(kriterien(roe, marge, schuld, wachstum, fcf, sicher, mindest).values()))
@@ -61,4 +64,4 @@ def pruefe(k, zins, max_wachstum, mindest):
             "Schulden/EK": round(schuld, 2), "Wachstum %": round(wachstum * 100),
             "Zone unten": round(unten, 2), "Zone oben": round(oben, 2), "Stopp unter": round(stopp, 2),
             "Chart": status, "Status": status if punkte == 6 else "Kein Kauf",
-            "Daten": ", ".join(hinweise) or "ok"}
+            "Daten": ", ".join(hinweise) or "ok", "Geldfluss ok": bool(fcf > 0)}
