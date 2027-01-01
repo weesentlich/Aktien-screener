@@ -4,8 +4,11 @@ import yfinance as yf
 from analysis.value_quality import kriterien
 from components import watch
 from components.charts import kerzen
-from components.metric_cards import karten
 from components.tables import ergebnis
+
+STIL = """<style>
+[class*="st-key-box_"] {background:#fff; padding:16px 18px}
+</style>"""
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def jahreszahlen(k):
@@ -16,13 +19,18 @@ def jahreszahlen(k):
     except Exception:
         return None
 
-def zahl(x):
-    return x if pd.notna(x) else "–"
+def urteil(z):
+    if z["Value-Check /6"] == 6 and z["Chart"] == "KAUFZONE + Signal":
+        return "Kaufen prüfen", "green"
+    if z["Value-Check /6"] >= 5:
+        return "Beobachten", "orange"
+    return "Kein Kauf", "gray"
 
 def seite():
-    st.title("📊 Aktienanalyse")
+    st.markdown(STIL, unsafe_allow_html=True)
     df, _ = ergebnis()
     if df is None:
+        st.title("📊 Aktienanalyse")
         st.info("Zuerst im Aktien-Screener eine Prüfung starten.")
         return
 
@@ -30,43 +38,56 @@ def seite():
     alle = list(namen)
     merk = st.session_state.get("aktie")
     k = st.selectbox("Aktie", alle, index=alle.index(merk) if merk in alle else 0,
-                     format_func=lambda x: f"{namen[x]} ({x})")
+                     format_func=lambda x: f"{namen[x]} ({x})", label_visibility="collapsed")
     z = df[df["Kürzel"] == k].iloc[0]
-    watch.knopf(k)
+    wert, sicher = z["Innerer Wert"], z["Sicherheit %"]
+    text, ton = urteil(z)
 
-    felder = ["Kurs", "Heute %", "Value-Check /6", "Innerer Wert", "Sicherheit %", "Status"]
-    karten([(n, zahl(z[n])) for n in felder])
+    with st.container(border=True, key="box_kopf"):
+        a, b, c = st.columns([3, 1.3, 1], vertical_alignment="center")
+        a.subheader(namen[k])
+        a.badge(text, color=ton)
+        b.metric(f"Kurs · {k}", f"{z['Kurs']:,.2f}", f"{z['Heute %']:+.2f} % heute")
+        c.metric("AVT-Score", f"{z['AVT']} / 100")
+        watch.knopf(k)
+    if z["Daten"] != "ok":
+        st.warning(f"⚠️ Daten mit Vorsicht lesen: {z['Daten']}")
 
-    st.subheader(f"AVT-Score: {z['AVT']} von 100")
-    for spalte, (name, kurz, maximum) in zip(st.columns(3), [("Value", "V", 40), ("Qualität", "Q", 40), ("Timing", "T", 20)]):
-        spalte.progress(int(z[kurz]) / maximum, text=f"{name}: {z[kurz]} / {maximum}")
+    with st.container(border=True, key="box_chart"):
+        kerzen(k, z)
 
-    kerzen(k, z)
+    a, b, c = st.columns(3)
+    with a.container(border=True, key="box_wert", height="stretch"):
+        st.markdown("**💎 Bewertung**")
+        if pd.isna(wert):
+            st.write("Innerer Wert nicht verlässlich berechenbar.")
+        else:
+            lage = f"{sicher:.0f} % günstiger" if sicher >= 0 else f"{-sicher:.0f} % zu teuer"
+            st.metric("Innerer Wert", f"{wert:,.2f}")
+            st.write(f"Der Kurs ist **{lage}**.")
+        for feld, maximum, titel in [("V", 40, "Value"), ("Q", 40, "Qualität"), ("T", 20, "Timing")]:
+            st.progress(int(z[feld]) / maximum, text=f"{titel}: {z[feld]} / {maximum}")
+    with b.container(border=True, key="box_check", height="stretch"):
+        st.markdown(f"**✅ Kriterien: {z['Value-Check /6']} von 6**")
+        punkte = kriterien(z["EK-Rendite %"] / 100, z["Marge %"] / 100, z["Schulden/EK"], z["Wachstum %"] / 100,
+                           1 if z["Geldfluss ok"] else 0, -1 if pd.isna(sicher) else sicher / 100)
+        for name, ok in punkte.items():
+            st.write(("✅ " if ok else "❌ ") + name)
+    with c.container(border=True, key="box_einstieg", height="stretch"):
+        st.markdown("**🎯 Einstieg**")
+        st.metric("Kaufzone", f"{z['Zone unten']:,.2f} – {z['Zone oben']:,.2f}")
+        st.metric("Stopp unter", f"{z['Stopp unter']:,.2f}")
+        st.write(f"Chart: **{z['Chart']}**")
 
-    wert = 1 if z["Geldfluss ok"] else 0
-    sicher = z["Sicherheit %"] / 100 if pd.notna(z["Sicherheit %"]) else -1
-    a, b = st.columns(2)
-    a.subheader("Value-Investing-Prüfung")
-    for name, ok in kriterien(z["EK-Rendite %"] / 100, z["Marge %"] / 100, z["Schulden/EK"],
-                              z["Wachstum %"] / 100, wert, sicher).items():
-        a.write(("✅ " if ok else "❌ ") + name)
-    b.subheader("Einstieg")
-    b.write(f"Kaufzone: {z['Zone unten']} bis {z['Zone oben']}")
-    b.write(f"Stopp unter: {z['Stopp unter']}")
-    b.write(f"Chart: {z['Chart']}")
-
-    st.subheader("Top Aktien im Vergleich")
-    st.dataframe(df.head(5)[["Name", "AVT", "Kurs", "Innerer Wert", "Sicherheit %", "Value-Check /6", "Status"]], hide_index=True)
-
-    if z["Value-Check /6"] == 6:
-        urteil = "erfüllt alle sechs Kriterien"
-    else:
-        urteil = f"erfüllt {z['Value-Check /6']} von 6 Kriterien und ist nach deinen Regeln kein Kauf"
-    st.info(f"🎯 Fazit: {namen[k]} {urteil}. Chart: {z['Chart']}. Keine Anlageberatung.")
-
-    jahre = jahreszahlen(k)
-    if jahre is not None:
-        st.subheader("Umsatz und Gewinn")
-        st.bar_chart(jahre, stack=False, height=240)
+    zahlen, vergleich = st.tabs(["Umsatz und Gewinn", "Vergleich Top 5"])
+    with zahlen:
+        jahre = jahreszahlen(k)
+        if jahre is None:
+            st.write("Keine Jahreszahlen verfügbar.")
+        else:
+            st.bar_chart(jahre, stack=False, height=260)
+    vergleich.dataframe(df.head(5)[["Name", "AVT", "Kurs", "Innerer Wert", "Sicherheit %", "Value-Check /6"]],
+                        hide_index=True)
+    st.caption("Keine Anlageberatung.")
 
 seite()
