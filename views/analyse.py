@@ -43,7 +43,7 @@ def seite():
 
     kerzen(k, z)
 
-    wert = z["Innerer Wert"] if pd.notna(z["Innerer Wert"]) else 0
+    wert = 1 if z["Geldfluss ok"] else 0
     sicher = z["Sicherheit %"] / 100 if pd.notna(z["Sicherheit %"]) else -1
     a, b = st.columns(2)
     a.subheader("Value-Investing-Prüfung")
